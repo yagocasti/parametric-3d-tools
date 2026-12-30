@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Utilidades paramétricas 3D</title>
+<style>
+  :root{color-scheme:light dark}
+  body{font-family:system-ui,sans-serif;max-width:980px;margin:2rem auto;padding:0 1rem;line-height:1.5}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:1rem}
+  @media(max-width:640px){.grid{grid-template-columns:1fr}}
+  .card{border:1px solid #8884;border-radius:14px;padding:1rem;display:flex;flex-direction:column;gap:.4rem}
+  .card h2{margin:.2rem 0;font-size:1.15rem}
+  .card p{margin:0;opacity:.85}
+  .preview{background:#8882;border-radius:10px;display:flex;align-items:center;justify-content:center;padding:.6rem}
+  .preview svg{width:150px;height:100px;fill:none;stroke:#ff8a3d;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+  a{color:#0b5cad}
+  footer{margin-top:1.5rem;opacity:.75}
+</style>
+</head>
+<body>
+<h1>Utilidades paramétricas 3D</h1>
+<p>Pequeñas apps paramétricas a partir de tus medidas: introduce las medidas, descarga el modelo (STL u OpenSCAD, según la utilidad) e imprímelo. Todo funciona sin internet.</p>
+<div class="grid">
+<div class="card">
+  <div class="preview"><svg viewBox="0 0 120 100" aria-hidden="true"><rect x="15" y="25" width="90" height="55" rx="6"/><path d="M45 25v55M75 25v55M15 52h90"/></svg></div>
+  <h2><a href="bandejas-parametricas/index.html">Caja3D · Bandejas paramétricas</a></h2>
+  <p>Cajas y bandejas a medida con separadores editables, tapa plana o apilable, perforaciones de aligerado y soporte de etiqueta.</p>
+</div>
+<div class="card">
+  <div class="preview"><svg viewBox="0 0 120 100" aria-hidden="true"><path d="M35 35h50v40H35zM35 35L15 20v40l20 15M85 35l20-15v40L85 75M35 35l10-18h30l10 18"/></svg></div>
+  <h2><a href="flexibox/index.html">FlexiBox · Caja plegable</a></h2>
+  <p>Se imprime plana y se pliega por bisagras vivas, con cierre de cuña a 45° que encaja con clic. Tapa opcional y control de huella en cama.</p>
+</div>
+<div class="card">
+  <div class="preview"><svg viewBox="0 0 120 100" aria-hidden="true"><rect x="15" y="18" width="55" height="55" rx="4"/><path d="M25 28h10M30 23v10M55 28h10M60 23v10M25 58h10M30 53v10M55 58h10M60 53v10M78 78l22-22M92 50v14H78"/></svg></div>
+  <h2><a href="medir-en-foto/index.html">Medir en foto</a></h2>
+  <p>Medidas en un plano desde una foto con la placa patrón de cruces. Incluye STL de la placa 50×50 y exporta foto anotada y medidas.</p>
+</div>
+<div class="card">
+  <div class="preview"><svg viewBox="0 0 120 100" aria-hidden="true"><ellipse cx="60" cy="28" rx="32" ry="10"/><path d="M28 28v42c0 6 14 10 32 10s32-4 32-10V28"/><circle cx="60" cy="52" r="8"/></svg></div>
+  <h2><a href="litofanias/index.html">Litofanías para vela LED</a></h2>
+  <p>Foto a litofanía cilíndrica o en arco para velas electrónicas, con tapa reflectora y anillo base. Ajusta contraste, gamma y espesores.</p>
+</div>
+<div class="card">
+  <div class="preview"><svg viewBox="0 0 120 100" aria-hidden="true"><rect x="12" y="35" width="96" height="32" rx="5"/><circle cx="28" cy="51" r="5"/><circle cx="46" cy="51" r="6"/><circle cx="65" cy="51" r="7"/><circle cx="86" cy="51" r="8"/></svg></div>
+  <h2><a href="insertos-roscados/index.html">Cupón de insertos roscados</a></h2>
+  <p>Bloque con 5 agujeros alrededor del diámetro recomendado (M2–M5) y modificador negativo escalonado para el laminador.</p>
+</div>
+<div class="card">
+  <div class="preview"><svg viewBox="0 0 120 100" aria-hidden="true"><ellipse cx="58" cy="55" rx="42" ry="26"/><circle cx="102" cy="30" r="9"/><path d="M38 55h40"/></svg></div>
+  <h2><a href="llavero-resina/index.html">Llavero ovalado para resina UV</a></h2>
+  <p>Nombre en relieve y borde trapezoidal para rellenar con resina UV y efecto cúpula. Tipografías, colores y STL por piezas o en una.</p>
+</div>
+<div class="card">
+  <div class="preview"><svg viewBox="0 0 120 100" aria-hidden="true"><path d="M25 30h70M60 30v35M60 65h28"/></svg></div>
+  <h2><a href="mango-allen/index.html">Mango en T para llaves Allen</a></h2>
+  <p>Convierte una llave Allen en L en herramienta con mango en T ajustable y tuerca de apriete. Kit sin soportes, con el número grabado.</p>
+</div>
+<div class="card">
+  <div class="preview"><svg viewBox="0 0 120 100" aria-hidden="true"><path d="M25 20l35 30-35 30M95 20L60 50l35 30"/><circle cx="60" cy="50" r="9"/></svg></div>
+  <h2><a href="pinza-muelle/index.html">Pinza a partir de un muelle</a></h2>
+  <p>Reutiliza el muelle de una pinza rota: mide bobina, alambre y patas y genera el par de cuerpos a medida.</p>
+</div>
+<div class="card">
+  <div class="preview"><svg viewBox="0 0 120 100" aria-hidden="true"><rect x="12" y="42" width="96" height="16" rx="8"/><circle cx="28" cy="50" r="6"/><circle cx="52" cy="50" r="4"/><circle cx="70" cy="50" r="4"/><circle cx="88" cy="50" r="4"/></svg></div>
+  <h2><a href="bridas-flexibles/index.html">Bridas flexibles</a></h2>
+  <p>Bridas de cable reutilizables con cierre de botón, para PP, TPU o PEBA. Probadas en TPU, varias por bandeja.</p>
+</div>
+<div class="card">
+  <div class="preview"><svg viewBox="0 0 120 100" aria-hidden="true"><circle cx="60" cy="58" r="34"/><path d="M60 24v-10M52 14h16M38 40l44 36M82 40L38 76M60 30v56"/></svg></div>
+  <h2><a href="bola-fidget/index.html">Bola fidget giratoria</a></h2>
+  <p>Llavero antiestrés tipo bola de Navidad con rodillos que giran en varios ejes y núcleo en estrella. Texto en rodillos, tipografías y casquillo con agujero para la anilla.</p>
+</div>
+<div class="card">
+  <div class="preview"><svg viewBox="0 0 120 100" aria-hidden="true"><circle cx="60" cy="50" r="36"/><circle cx="60" cy="50" r="6"/><circle cx="38" cy="34" r="5"/><circle cx="82" cy="34" r="5"/><circle cx="38" cy="68" r="5"/><circle cx="82" cy="68" r="5"/></svg></div>
+  <h2><a href="esfera-parametrica/index.html">Esfera paramétrica</a></h2>
+  <p>Esferas huecas con agujeros equidistantes repartidos por simulación tipo imanes. Visor 3D sólido real y exportación a STL, 3MF multiparte y OpenSCAD.</p>
+</div>
+</div>
+<footer><p>Licencia: <a href="LICENSE.md">CC BY-NC-SA 4.0</a> · Yago Castiñeira Martínez</p></footer>
+</body>
+</html>

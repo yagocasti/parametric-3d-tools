@@ -1,0 +1,2400 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Caja3D | Generador de Bandejas Paramétricas</title>
+    <script src="vendor/tailwind.js"></script>
+    <script src="vendor/three.min.js"></script>
+    <script src="vendor/OrbitControls.js"></script>
+    <style>
+        body {
+            font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+            overflow: hidden;
+            user-select: none;
+        }
+        .mono {
+            font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+        }
+        input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 100%;
+            height: 6px;
+            background: #e2e8f0;
+            border-radius: 999px;
+            outline: none;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            background: #0284c7;
+            cursor: pointer;
+            border: 2px solid #ffffff;
+            box-shadow: 0 1px 4px rgba(0,0,0,0.3);
+            transition: transform 0.1s ease;
+        }
+        input[type="range"]::-webkit-slider-thumb:hover {
+            transform: scale(1.15);
+            background: #0369a1;
+        }
+        input[type=number]::-webkit-inner-spin-button, 
+        input[type=number]::-webkit-outer-spin-button { 
+            -webkit-appearance: none; 
+            margin: 0; 
+        }
+        input[type=number] {
+            -moz-appearance: textfield;
+        }
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f8fafc;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 3px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+    </style>
+</head>
+<body class="bg-[#d8dce3] text-slate-800 h-screen flex flex-col">
+
+    <!-- Barra Superior -->
+    <header class="h-14 bg-white border-b border-slate-200 px-4 flex items-center justify-between z-20 shrink-0 shadow-sm">
+        <div class="flex items-center gap-3">
+            <div class="w-8 h-8 rounded-lg bg-sky-600 flex items-center justify-center text-white font-bold shadow-inner">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/>
+                </svg>
+            </div>
+            <div>
+                <h1 class="font-bold text-slate-800 text-sm sm:text-base leading-tight">Caja3D</h1>
+                <p class="text-xs text-slate-400 hidden sm:block">Generador Paramétrico Manifold</p>
+            </div>
+        </div>
+
+        <!-- Selector de Tipo de Pieza: Caja, Separadores o Tapa -->
+        <div class="flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200/90 shadow-inner">
+            <button id="model-box" onclick="setModelType('box')" class="flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-semibold transition-all bg-white text-sky-700 shadow-sm">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg>
+                <span>Caja</span>
+            </button>
+            <button id="model-divider" onclick="setModelType('divider')" class="flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-semibold transition-all text-slate-600 hover:text-slate-900">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/></svg>
+                <span>Solo Separadores</span>
+            </button>
+            <button id="model-lid" onclick="setModelType('lid')" class="flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-semibold transition-all text-slate-600 hover:text-slate-900">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8"/></svg>
+                <span>Tapa</span>
+            </button>
+        </div>
+
+        <!-- Pestañas de Vista y Exportar -->
+        <div class="flex items-center gap-2">
+            <div class="hidden sm:flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200/80 mr-1">
+                <button id="tab-size" onclick="setMode('size')" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-white text-sky-700 shadow-sm transition">Vista 3D</button>
+                <button id="tab-grid" onclick="setMode('grid')" class="px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition">Editar Grid</button>
+            </div>
+            <button onclick="openScadModal()" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs flex items-center gap-1.5 transition border border-slate-300/80" title="Ver código OpenSCAD">
+                <svg class="w-4 h-4 text-amber-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4"/></svg>
+                <span class="hidden md:inline">OpenSCAD</span>
+            </button>
+            <button onclick="exportBinarySTL()" class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-sky-600 text-white font-semibold text-xs sm:text-sm flex items-center gap-2 transition shadow-md">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+                <span id="btn-download-label">Descargar STL</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- Contenedor Principal -->
+    <div class="flex-1 flex overflow-hidden relative">
+
+        <!-- Barra Lateral Izquierda -->
+        <aside class="w-80 sm:w-96 bg-white border-r border-slate-200 flex flex-col z-10 shrink-0 select-none overflow-y-auto">
+            
+            <!-- PANEL 1: PARÁMETROS GENERALES Y CROQUIS -->
+            <div id="sidebar-params-panel" class="flex flex-col flex-1">
+                <div class="px-4 py-3 border-b border-slate-100 flex items-center justify-between">
+                    <div class="flex items-center gap-2 font-semibold text-slate-800 text-xs uppercase tracking-wider">
+                        <svg class="w-4 h-4 text-sky-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4"/></svg>
+                        <span id="title-croquis-mode">Croquis de Caja (mm)</span>
+                    </div>
+                    <button onclick="resetDefaults()" class="text-xs text-slate-400 hover:text-sky-600 font-medium flex items-center gap-1 transition" title="Restaurar valores por defecto">
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+                        Reset
+                    </button>
+                </div>
+
+                <div class="p-4 space-y-4 flex-1">
+
+                <!-- CROQUIS 3D ACOTADO LIMPIO -->
+                <div class="bg-slate-900 rounded-2xl p-3 border border-slate-800 shadow-inner relative">
+                    <div class="relative w-full h-44 select-none">
+                        <svg class="w-full h-full" viewBox="0 0 340 195" fill="none" xmlns="http://www.w3.org/2000/svg">
+                            <defs>
+                                <marker id="arrow-sky" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+                                    <path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="#38bdf8"/>
+                                </marker>
+                                <marker id="arrow-amber" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+                                    <path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="#fbbf24"/>
+                                </marker>
+                                <marker id="arrow-emerald" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+                                    <path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="#34d399"/>
+                                </marker>
+                            </defs>
+
+                            <!-- Caras traseras / cavidad interior -->
+                            <polygon points="120,22 190,50 120,78 50,50" fill="#0f172a" stroke="#38bdf8" stroke-width="1.2" opacity="0.8"/>
+                            <line x1="120" y1="22" x2="120" y2="65" stroke="#0284c7" stroke-width="1" stroke-dasharray="2 2"/>
+
+                            <!-- Cara Izquierda (Fondo / Depth) -->
+                            <polygon points="50,50 120,78 120,126 50,98" fill="#0284c7" fill-opacity="0.35" stroke="#38bdf8" stroke-width="1.6" stroke-linejoin="round"/>
+                            
+                            <!-- Cara Derecha (Ancho / Width) -->
+                            <polygon points="120,78 190,50 190,98 120,126" fill="#0369a1" fill-opacity="0.55" stroke="#38bdf8" stroke-width="1.6" stroke-linejoin="round"/>
+
+                            <!-- Reborde superior -->
+                            <polygon points="120,22 190,50 120,78 50,50" fill="none" stroke="#7dd3fc" stroke-width="1.8" stroke-linejoin="round"/>
+
+                            <!-- COTA FONDO (D) -->
+                            <line x1="50" y1="98" x2="32" y2="110" stroke="#fbbf24" stroke-width="1" stroke-dasharray="2 2" opacity="0.7"/>
+                            <line x1="120" y1="126" x2="102" y2="138" stroke="#fbbf24" stroke-width="1" stroke-dasharray="2 2" opacity="0.7"/>
+                            <line x1="36" y1="108" x2="106" y2="136" stroke="#fbbf24" stroke-width="1.5" marker-start="url(#arrow-amber)" marker-end="url(#arrow-amber)"/>
+
+                            <!-- COTA ANCHO (W) -->
+                            <line x1="120" y1="126" x2="138" y2="138" stroke="#38bdf8" stroke-width="1" stroke-dasharray="2 2" opacity="0.7"/>
+                            <line x1="190" y1="98" x2="208" y2="110" stroke="#38bdf8" stroke-width="1" stroke-dasharray="2 2" opacity="0.7"/>
+                            <line x1="134" y1="136" x2="204" y2="108" stroke="#38bdf8" stroke-width="1.5" marker-start="url(#arrow-sky)" marker-end="url(#arrow-sky)"/>
+
+                            <!-- COTA ALTO (H) -->
+                            <line x1="190" y1="50" x2="228" y2="50" stroke="#34d399" stroke-width="1" stroke-dasharray="2 2" opacity="0.7"/>
+                            <line x1="190" y1="98" x2="228" y2="98" stroke="#34d399" stroke-width="1" stroke-dasharray="2 2" opacity="0.7"/>
+                            <line x1="222" y1="53" x2="222" y2="95" stroke="#34d399" stroke-width="1.5" marker-start="url(#arrow-emerald)" marker-end="url(#arrow-emerald)"/>
+                        </svg>
+
+                        <!-- Input FONDO (D) -->
+                        <div class="absolute left-1 bottom-1 flex flex-col items-center">
+                            <span class="text-[9px] font-bold text-amber-400 tracking-tight mb-0.5" id="label-depth-txt">FONDO (D)</span>
+                            <div class="flex items-center bg-slate-950/95 border border-amber-400/70 rounded-lg px-1 py-0.5 shadow-md">
+                                <button onclick="stepDimension('depth', -5)" class="text-slate-400 hover:text-amber-300 px-1 text-xs font-bold">−</button>
+                                <input type="number" id="inp-depth" value="80" min="20" max="400" onchange="updateParam('depth', this.value)" class="w-10 bg-transparent text-center mono font-bold text-xs text-white focus:outline-none">
+                                <button onclick="stepDimension('depth', 5)" class="text-slate-400 hover:text-amber-300 px-1 text-xs font-bold">+</button>
+                            </div>
+                        </div>
+
+                        <!-- Input ANCHO (W) -->
+                        <div class="absolute right-16 bottom-1 flex flex-col items-center">
+                            <span class="text-[9px] font-bold text-sky-400 tracking-tight mb-0.5" id="label-width-txt">ANCHO (W)</span>
+                            <div class="flex items-center bg-slate-950/95 border border-sky-400/70 rounded-lg px-1 py-0.5 shadow-md">
+                                <button onclick="stepDimension('width', -5)" class="text-slate-400 hover:text-sky-300 px-1 text-xs font-bold">−</button>
+                                <input type="number" id="inp-width" value="120" min="20" max="400" onchange="updateParam('width', this.value)" class="w-10 bg-transparent text-center mono font-bold text-xs text-white focus:outline-none">
+                                <button onclick="stepDimension('width', 5)" class="text-slate-400 hover:text-sky-300 px-1 text-xs font-bold">+</button>
+                            </div>
+                        </div>
+
+                        <!-- Input ALTO (H) -->
+                        <div class="absolute right-1 top-[35px] flex flex-col items-center">
+                            <span class="text-[9px] font-bold text-emerald-400 tracking-tight mb-0.5" id="label-height-txt">ALTO (H)</span>
+                            <div class="flex items-center bg-slate-950/95 border border-emerald-400/70 rounded-lg px-1 py-0.5 shadow-md">
+                                <button onclick="stepDimension('height', -5)" class="text-slate-400 hover:text-emerald-300 px-1 text-xs font-bold">−</button>
+                                <input type="number" id="inp-height" value="40" min="10" max="300" onchange="updateParam('height', this.value)" class="w-9 bg-transparent text-center mono font-bold text-xs text-white focus:outline-none">
+                                <button onclick="stepDimension('height', 5)" class="text-slate-400 hover:text-emerald-300 px-1 text-xs font-bold">+</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Parámetros Constructivos -->
+                <div class="space-y-3">
+                    <div>
+                        <div class="flex justify-between text-xs font-medium text-slate-600 mb-1">
+                            <span>Grosor de Pared (Thickness)</span>
+                            <span class="mono font-semibold text-slate-900"><span id="lbl-thickness">2.0</span> mm</span>
+                        </div>
+                        <input type="range" id="inp-thickness" min="1.0" max="4.0" step="0.2" value="2.0" oninput="updateParam('thickness', this.value)">
+                    </div>
+
+                    <div id="row-fillet">
+                        <div class="flex justify-between text-xs font-medium text-slate-600 mb-1">
+                            <span>Redondeo Esquinas (Fillet)</span>
+                            <span class="mono font-semibold text-slate-900"><span id="lbl-fillet">4.0</span> mm</span>
+                        </div>
+                        <input type="range" id="inp-fillet" min="0.5" max="15.0" step="0.5" value="4.0" oninput="updateParam('fillet', this.value)">
+                    </div>
+
+                    <!-- Altura de Separadores (Solo visible para Caja y Separadores) -->
+                    <div id="row-partition-height">
+                        <div class="flex justify-between items-center text-xs font-medium text-slate-600 mb-1">
+                            <div class="flex items-center gap-1.5">
+                                <span id="label-part-name">Altura Separadores</span>
+                                <span id="badge-max-part" class="text-[10px] bg-sky-50 text-sky-700 border border-sky-200 px-1.5 py-0.2 rounded font-semibold">Máx: 33 mm</span>
+                            </div>
+                            <span class="mono font-semibold text-slate-900"><span id="lbl-partHeight">33</span> mm</span>
+                        </div>
+                        <input type="range" id="inp-partHeight" min="5" max="33" step="0.5" value="33" oninput="updateParam('partHeight', this.value)">
+                    </div>
+                </div>
+
+                <!-- Opciones de Tapa (Solo cuando modelType === 'lid') -->
+                <div id="section-lid-params" class="hidden bg-sky-50/80 p-3.5 rounded-xl border border-sky-200/80 space-y-3">
+                    <span class="text-xs font-bold text-sky-900 block">Configuración de Tapa</span>
+                    <div class="grid grid-cols-2 gap-2">
+                        <button id="btn-lid-flat" onclick="updateParam('lidStackable', false)" class="py-2 px-2.5 rounded-lg text-xs font-semibold flex flex-col items-center gap-1 transition bg-white text-sky-700 shadow-sm border border-sky-200">
+                            Plana
+                        </button>
+                        <button id="btn-lid-stackable" onclick="updateParam('lidStackable', true)" class="py-2 px-2.5 rounded-lg text-xs font-semibold flex flex-col items-center gap-1 transition text-slate-600 bg-slate-100 hover:bg-white">
+                            Apilable Superior
+                        </button>
+                    </div>
+                    <div>
+                        <div class="flex justify-between text-[11px] font-medium text-slate-600 mb-1">
+                            <span>Holgura de Encaje (Clearance)</span>
+                            <span class="mono font-semibold text-slate-800"><span id="lbl-lidClearance">0.12</span> mm</span>
+                        </div>
+                        <input type="range" id="inp-lidClearance" min="0.00" max="0.40" step="0.02" value="0.12" oninput="updateParam('lidClearance', this.value)">
+                    </div>
+                </div>
+
+                <!-- Opciones de Solo Separadores (Base de refuerzo) -->
+                <div id="section-divider-params" class="hidden bg-slate-50 p-3 rounded-xl border border-slate-200 space-y-2">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <span class="text-xs font-semibold text-slate-800 block">Pestaña Base Inferior</span>
+                            <span class="text-[10px] text-slate-500">Une las piezas para sacarlas en 1 bloque</span>
+                        </div>
+                        <label class="relative inline-flex items-center cursor-pointer">
+                            <input type="checkbox" id="chk-dividerBottomRim" class="sr-only peer" checked onchange="updateParam('dividerBottomRim', this.checked)">
+                            <div class="w-9 h-5 bg-slate-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-sky-600"></div>
+                        </label>
+                    </div>
+                </div>
+
+                <!-- Apilado (Stackable) para Caja Normal -->
+                <div id="section-stack-box">
+                    <span class="text-xs font-semibold text-slate-700 uppercase tracking-wider block mb-1.5">Base Apilable</span>
+                    <div class="grid grid-cols-2 gap-2 bg-slate-100 p-1 rounded-xl border border-slate-200">
+                        <button id="btn-unstackable" onclick="updateParam('stackable', false)" class="py-2 px-3 rounded-lg text-xs font-semibold flex flex-col items-center gap-1 transition text-slate-500">
+                            Plana
+                        </button>
+                        <button id="btn-stackable" onclick="updateParam('stackable', true)" class="py-2 px-3 rounded-lg text-xs font-semibold flex flex-col items-center gap-1 transition bg-white text-sky-700 shadow-sm">
+                            Apilable
+                        </button>
+                    </div>
+                    <div class="flex items-center gap-1.5 mt-2 px-1">
+                        <svg class="w-3.5 h-3.5 text-emerald-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                        <span class="text-[10px] text-slate-500 font-medium">Chaflán anti pie de elefante (0.6 mm a 45°) activo en base</span>
+                    </div>
+                </div>
+
+                <!-- Sistema de Retención Anti-Apertura (Snap-Fit Clic) -->
+                <div id="section-snapfit" class="bg-slate-50 p-3 rounded-xl border border-slate-200 space-y-2">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <span class="text-xs font-semibold text-slate-800 block">Retención con Clic (Snap-Fit)</span>
+                            <span class="text-[10px] text-slate-500">Evita que cajas o tapa se suelten al caer</span>
+                        </div>
+                        <label class="relative inline-flex items-center cursor-pointer">
+                            <input type="checkbox" id="chk-snapFit" class="sr-only peer" checked onchange="updateParam('snapFit', this.checked)">
+                            <div class="w-9 h-5 bg-slate-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-sky-600"></div>
+                        </label>
+                    </div>
+                </div>
+
+                <!-- Panel Unificado de Patrón de Agujeros -->
+                <div id="section-patterns" class="bg-slate-50 p-3.5 rounded-xl border border-slate-200 space-y-3">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <span class="text-xs font-bold text-slate-800 block">Perforaciones y Aligerado</span>
+                            <span class="text-[10px] text-emerald-600 font-medium">Patrón común simétrico por celda</span>
+                        </div>
+                        <span class="text-[10px] bg-sky-100 text-sky-700 font-semibold px-2 py-0.5 rounded-md">Zonas</span>
+                    </div>
+
+                    <div class="grid grid-cols-3 gap-1.5">
+                        <label id="lbl-chk-wall" class="cursor-pointer select-none">
+                            <input type="checkbox" id="chk-wallPattern" class="sr-only peer" checked onchange="updateParam('wallPattern', this.checked)">
+                            <div class="py-1.5 px-2 rounded-lg border text-center transition-all peer-checked:bg-sky-600 peer-checked:text-white peer-checked:border-sky-600 bg-white text-slate-600 border-slate-200">
+                                <span class="text-[11px] font-semibold block">Paredes</span>
+                            </div>
+                        </label>
+                        <label id="lbl-chk-bottom" class="cursor-pointer select-none">
+                            <input type="checkbox" id="chk-bottomPattern" class="sr-only peer" checked onchange="updateParam('bottomPattern', this.checked)">
+                            <div class="py-1.5 px-2 rounded-lg border text-center transition-all peer-checked:bg-sky-600 peer-checked:text-white peer-checked:border-sky-600 bg-white text-slate-600 border-slate-200">
+                                <span class="text-[11px] font-semibold block">Fondo</span>
+                            </div>
+                        </label>
+                        <label id="lbl-chk-part" class="cursor-pointer select-none">
+                            <input type="checkbox" id="chk-partitionPattern" class="sr-only peer" onchange="updateParam('partitionPattern', this.checked)">
+                            <div class="py-1.5 px-2 rounded-lg border text-center transition-all peer-checked:bg-sky-600 peer-checked:text-white peer-checked:border-sky-600 bg-white text-slate-600 border-slate-200">
+                                <span class="text-[11px] font-semibold block">Separadores</span>
+                            </div>
+                        </label>
+                    </div>
+
+                    <div class="space-y-2.5 pt-1.5 border-t border-slate-200/70">
+                        <div>
+                            <label class="text-[11px] font-medium text-slate-500 block mb-1">Forma del Patrón</label>
+                            <select id="sel-patternType" onchange="updateParam('patternType', this.value)" class="w-full text-xs bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 font-medium text-slate-700 focus:outline-none">
+                                <option value="hex">Hexágonos (Panal)</option>
+                                <option value="teardrop">Lágrimas (Sin voladizo)</option>
+                                <option value="slot_pointed">Ranuras en Punta</option>
+                                <option value="diamond">Diamantes</option>
+                                <option value="circle">Círculos</option>
+                            </select>
+                        </div>
+                        <div>
+                            <div class="flex justify-between text-[11px] font-medium text-slate-600 mb-1">
+                                <span>Diámetro / Ancho Agujero</span>
+                                <span class="mono font-semibold"><span id="lbl-holeSize">7.0</span> mm</span>
+                            </div>
+                            <input type="range" id="inp-holeSize" min="4.0" max="16.0" step="0.5" value="7.0" oninput="updateParam('holeSize', this.value)">
+                        </div>
+                        <div>
+                            <div class="flex justify-between text-[11px] font-medium text-slate-600 mb-1">
+                                <span>Separación Mínima</span>
+                                <span class="mono font-semibold"><span id="lbl-holeSpacing">2.5</span> mm</span>
+                            </div>
+                            <input type="range" id="inp-holeSpacing" min="1.5" max="8.0" step="0.5" value="2.5" oninput="updateParam('holeSpacing', this.value)">
+                        </div>
+                        <div>
+                            <div class="flex justify-between text-[11px] font-medium text-slate-600 mb-1">
+                                <span>Chaflán de Agujeros (Int/Ext)</span>
+                                <span class="mono font-semibold text-sky-700"><span id="lbl-holeChamfer">0.4</span> mm</span>
+                            </div>
+                            <input type="range" id="inp-holeChamfer" min="0.0" max="0.8" step="0.1" value="0.4" oninput="updateParam('holeChamfer', this.value)">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Soporte de Etiqueta (Label) -->
+                <div id="section-label-tab" class="bg-slate-50 p-3 rounded-xl border border-slate-200 space-y-2">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <span class="text-xs font-semibold text-slate-800 block">Soporte de Etiqueta (Label)</span>
+                            <span class="text-[10px] text-slate-400">Pestaña a 45° sin soportes</span>
+                        </div>
+                        <label class="relative inline-flex items-center cursor-pointer">
+                            <input type="checkbox" id="chk-labelTab" class="sr-only peer" onchange="updateParam('labelTab', this.checked)">
+                            <div class="w-9 h-5 bg-slate-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-sky-600"></div>
+                        </label>
+                    </div>
+                    <div id="labelSideControls" class="hidden pt-1 border-t border-slate-200">
+                        <div class="grid grid-cols-2 gap-1.5 bg-slate-200/70 p-1 rounded-lg">
+                            <button id="btn-label-long" onclick="updateParam('labelSide', 'long')" class="py-1 px-2 rounded-md text-[11px] font-semibold bg-white text-sky-700 shadow-sm">
+                                Lado Largo
+                            </button>
+                            <button id="btn-label-short" onclick="updateParam('labelSide', 'short')" class="py-1 px-2 rounded-md text-[11px] font-semibold text-slate-600 hover:text-slate-900">
+                                Lado Corto
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                </div>
+            </div>
+
+            <!-- PANEL 2: EDITOR DE CELDAS (BSP GRID) EN LA BARRA LATERAL IZQUIERDA -->
+            <div id="grid-editor-overlay" class="hidden flex-col flex-1">
+                <div class="px-4 py-3 border-b border-slate-100 flex items-center justify-between bg-sky-50/60">
+                    <div>
+                        <h3 class="font-bold text-slate-800 text-xs uppercase tracking-wider flex items-center gap-1.5">
+                            <svg class="w-4 h-4 text-sky-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"/></svg>
+                            Editor de Divisiones
+                        </h3>
+                        <p class="text-[11px] text-slate-500 mt-0.5">Toca una celda para dividirla o medir</p>
+                    </div>
+                    <button onclick="setMode('size')" class="text-xs bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 px-2.5 py-1 rounded-lg font-semibold shadow-sm transition">
+                        ← Volver
+                    </button>
+                </div>
+
+                <div class="p-4 space-y-4 flex-1">
+                    <div>
+                        <div class="flex items-center justify-between text-[11px] font-medium text-slate-500 mb-1.5">
+                            <span>Plano Planta 2D (Interactivo)</span>
+                            <span class="mono text-slate-700 font-semibold" id="grid-total-dims-label">120 × 80 mm</span>
+                        </div>
+                        <div class="bg-slate-900 rounded-2xl p-3 border border-slate-800 flex items-center justify-center h-48 relative shadow-inner">
+                            <svg id="grid-svg" class="w-full h-full" viewBox="0 0 240 160" preserveAspectRatio="xMidYMid meet"></svg>
+                        </div>
+                    </div>
+
+                    <!-- Celda Seleccionada -->
+                    <div id="cell-action-bar" class="bg-slate-50 p-3.5 rounded-xl border border-slate-200/90 space-y-3">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-bold text-slate-800" id="selected-cell-title">Celda Seleccionada</span>
+                            <button id="btn-unsplit" onclick="unsplitSelectedParent()" class="hidden text-[11px] bg-rose-50 text-rose-600 hover:bg-rose-100 border border-rose-200/80 px-2 py-0.5 rounded-md font-semibold transition">
+                                ✕ Quitar corte
+                            </button>
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-2">
+                            <button onclick="splitSelectedCell('V')" class="py-2 px-3 bg-sky-600 hover:bg-sky-700 text-white rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 shadow-sm transition">
+                                <span>┃</span> Dividir Vertical
+                            </button>
+                            <button onclick="splitSelectedCell('H')" class="py-2 px-3 bg-sky-600 hover:bg-sky-700 text-white rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 shadow-sm transition">
+                                <span>━</span> Dividir Horiz.
+                            </button>
+                        </div>
+
+                        <div id="split-ratio-box" class="hidden bg-white p-3 rounded-xl border border-slate-200/90 space-y-2.5 shadow-sm">
+                            <div class="flex items-center justify-between">
+                                <span class="text-[11px] font-semibold text-slate-700" id="lbl-split-axis-name">Medida de la Celda</span>
+                                <div class="flex items-center gap-1">
+                                    <input type="number" id="inp-cell-exact-mm" step="0.5" min="5" onchange="updateSelectedCellByMm(this.value)" class="w-16 px-1.5 py-0.5 text-right mono font-bold text-xs bg-slate-50 border border-sky-400 rounded text-sky-800 focus:outline-none">
+                                    <span class="text-[11px] font-semibold text-slate-500">mm</span>
+                                </div>
+                            </div>
+
+                            <div>
+                                <div class="flex justify-between text-[10px] font-medium text-slate-500 mb-1">
+                                    <span>Posición continua</span>
+                                    <span class="mono font-bold text-sky-700"><span id="lbl-splitRatio">50.0</span>%</span>
+                                </div>
+                                <input type="range" id="inp-splitRatio" min="10" max="90" step="0.5" value="50" oninput="updateSelectedSplitRatio(this.value)">
+                            </div>
+
+                            <div class="flex items-center justify-between gap-1 pt-0.5">
+                                <button onclick="updateSelectedSplitRatio(25)" class="flex-1 py-1 text-[10px] bg-slate-50 border border-slate-200 hover:border-sky-400 rounded font-mono font-semibold text-slate-600">25%</button>
+                                <button onclick="updateSelectedSplitRatio(33.33)" class="flex-1 py-1 text-[10px] bg-slate-50 border border-slate-200 hover:border-sky-400 rounded font-mono font-semibold text-slate-600">1/3</button>
+                                <button onclick="updateSelectedSplitRatio(50)" class="flex-1 py-1 text-[10px] bg-slate-50 border border-slate-200 hover:border-sky-400 rounded font-mono font-semibold text-slate-600">50%</button>
+                                <button onclick="updateSelectedSplitRatio(66.67)" class="flex-1 py-1 text-[10px] bg-slate-50 border border-slate-200 hover:border-sky-400 rounded font-mono font-semibold text-slate-600">2/3</button>
+                                <button onclick="updateSelectedSplitRatio(75)" class="flex-1 py-1 text-[10px] bg-slate-50 border border-slate-200 hover:border-sky-400 rounded font-mono font-semibold text-slate-600">75%</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Presets Rápidos -->
+                    <div class="bg-slate-50 p-3 rounded-xl border border-slate-200/80 space-y-2.5">
+                        <div class="flex items-center justify-between">
+                            <span class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Rejillas Rápidas</span>
+                            <button onclick="applyPresetBento()" class="px-2 py-0.5 text-[11px] bg-sky-100 text-sky-700 hover:bg-sky-200 rounded font-semibold transition">Asimétrico</button>
+                        </div>
+                        <div class="grid grid-cols-5 gap-1.5">
+                            <button onclick="applyQuickGrid(1,1)" class="py-1.5 text-xs bg-white border border-slate-200 hover:border-sky-400 rounded-lg font-medium transition">1×1</button>
+                            <button onclick="applyQuickGrid(2,1)" class="py-1.5 text-xs bg-white border border-slate-200 hover:border-sky-400 rounded-lg font-medium transition">2×1</button>
+                            <button onclick="applyQuickGrid(3,1)" class="py-1.5 text-xs bg-white border border-slate-200 hover:border-sky-400 rounded-lg font-medium transition">3×1</button>
+                            <button onclick="applyQuickGrid(4,1)" class="py-1.5 text-xs bg-white border border-slate-200 hover:border-sky-400 rounded-lg font-medium transition">4×1</button>
+                            <button onclick="applyQuickGrid(1,2)" class="py-1.5 text-xs bg-white border border-slate-200 hover:border-sky-400 rounded-lg font-medium transition">1×2</button>
+                            <button onclick="applyQuickGrid(2,2)" class="py-1.5 text-xs bg-white border border-slate-200 hover:border-sky-400 rounded-lg font-medium transition">2×2</button>
+                            <button onclick="applyQuickGrid(3,2)" class="py-1.5 text-xs bg-white border border-slate-200 hover:border-sky-400 rounded-lg font-medium transition">3×2</button>
+                            <button onclick="applyQuickGrid(4,2)" class="py-1.5 text-xs bg-white border border-slate-200 hover:border-sky-400 rounded-lg font-medium transition">4×2</button>
+                            <button onclick="applyQuickGrid(2,3)" class="py-1.5 text-xs bg-white border border-slate-200 hover:border-sky-400 rounded-lg font-medium transition">2×3</button>
+                            <button onclick="applyQuickGrid(3,3)" class="py-1.5 text-xs bg-white border border-slate-200 hover:border-sky-400 rounded-lg font-medium transition">3×3</button>
+                        </div>
+                        <div class="flex items-center justify-between pt-2 border-t border-slate-200/70 text-xs">
+                            <span class="text-[11px] text-slate-600 font-medium">Medida NxM:</span>
+                            <div class="flex items-center gap-1.5">
+                                <input type="number" id="custom-cols" value="2" min="1" max="8" class="w-10 py-1 text-center bg-white border border-slate-300 rounded-lg mono text-xs font-bold">
+                                <span class="text-slate-400 font-bold">×</span>
+                                <input type="number" id="custom-rows" value="2" min="1" max="8" class="w-10 py-1 text-center bg-white border border-slate-300 rounded-lg mono text-xs font-bold">
+                                <button onclick="applyCustomQuickGrid()" class="px-2.5 py-1 bg-slate-800 hover:bg-sky-600 text-white rounded-lg text-[11px] font-semibold transition">Crear</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Barra Inferior de Estado -->
+            <div class="p-3 bg-slate-50 border-t border-slate-200 text-[11px] text-slate-500 flex items-center justify-between mono">
+                <div>
+                    Peso aprox: <span class="font-semibold text-slate-700" id="stat-weight">~28g</span> PLA
+                </div>
+                <div class="text-slate-600 font-semibold" id="stat-dims">
+                    120 × 80 × 40 mm
+                </div>
+            </div>
+        </aside>
+
+        <!-- Visor 3D Central -->
+        <main class="flex-1 relative overflow-hidden bg-gradient-to-b from-[#d8dce3] to-[#c7cdd6]" id="viewport-container">
+            <canvas id="three-canvas" class="w-full h-full block cursor-grab active:cursor-grabbing"></canvas>
+
+            <button id="floating-edit-grid-btn" onclick="setMode('grid')" class="absolute top-5 left-1/2 -translate-x-1/2 px-4 py-2 rounded-full bg-sky-600/90 hover:bg-sky-500 text-white font-semibold text-xs shadow-lg backdrop-blur-md flex items-center gap-2 transition hover:scale-105 border border-white/25">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"/></svg>
+                <span>Editar Divisiones Interiores</span>
+            </button>
+
+            <!-- Botones de Cámara -->
+            <div class="absolute bottom-4 right-4 flex flex-col gap-1.5 bg-white/80 backdrop-blur p-1.5 rounded-xl border border-white/60 shadow">
+                <button onclick="setCameraView('iso')" class="px-2 py-1 text-[10px] font-bold text-slate-700 hover:bg-sky-100 hover:text-sky-700 rounded transition">ISO</button>
+                <button onclick="setCameraView('top')" class="px-2 py-1 text-[10px] font-bold text-slate-700 hover:bg-sky-100 hover:text-sky-700 rounded transition">TOP</button>
+                <button onclick="setCameraView('bottom')" class="px-2 py-1 text-[10px] font-bold text-slate-700 hover:bg-sky-100 hover:text-sky-700 rounded transition">BASE</button>
+            </div>
+        </main>
+    </div>
+
+    <!-- Modal OpenSCAD -->
+    <div id="scad-modal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-2xl w-full shadow-2xl border border-slate-200 flex flex-col max-h-[85vh]">
+            <div class="p-4 border-b border-slate-100 flex items-center justify-between">
+                <div>
+                    <h2 class="font-bold text-slate-800 text-base">Script OpenSCAD Paramétrico</h2>
+                    <p class="text-xs text-slate-500">Sincronizado con la pieza activa (Caja, Separadores o Tapa)</p>
+                </div>
+                <button onclick="closeScadModal()" class="text-slate-400 hover:text-slate-700 p-1">✕</button>
+            </div>
+            <div class="p-4 flex-1 overflow-y-auto bg-slate-900 text-slate-100 mono text-xs leading-relaxed">
+                <pre id="scad-code-output" class="whitespace-pre-wrap select-all"></pre>
+            </div>
+            <div class="p-4 border-t border-slate-100 flex items-center justify-between bg-slate-50 rounded-b-2xl">
+                <span id="copy-feedback" class="text-xs text-emerald-600 font-semibold opacity-0 transition">¡Código copiado al portapapeles!</span>
+                <div class="flex gap-2">
+                    <button onclick="copyScadCode()" class="px-4 py-2 bg-sky-600 hover:bg-sky-700 text-white rounded-xl text-xs font-semibold shadow-sm transition">Copiar Código</button>
+                    <button onclick="closeScadModal()" class="px-4 py-2 bg-slate-200 hover:bg-slate-300 text-slate-700 rounded-xl text-xs font-semibold transition">Cerrar</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ============================================================================
+        // ESTADO GLOBAL DE CAJA3D
+        // ============================================================================
+        const state = {
+            modelType: 'box', // 'box' | 'divider' | 'lid'
+            width: 120,
+            depth: 80,
+            height: 40,
+            thickness: 2.0,
+            fillet: 4.0,
+            partHeight: 33,
+            stackable: true,
+            stackClearance: 0.25,
+            wallPattern: true,
+            bottomPattern: true,
+            partitionPattern: false,
+            patternType: 'hex',
+            holeSize: 7.0,
+            holeSpacing: 2.5,
+            holeChamfer: 0.4,
+            labelTab: false,
+            labelSide: 'long',
+            dividerBottomRim: true,
+            lidStackable: false,
+            lidClearance: 0.12,
+            snapFit: true,
+            color: '#0284c7',
+            mode: 'size'
+        };
+
+        let bspRoot = {
+            id: 'root',
+            split: 'V',
+            ratio: 0.38,
+            left: { id: 'c1' },
+            right: {
+                id: 'c2',
+                split: 'H',
+                ratio: 0.5,
+                left: { id: 'c2a' },
+                right: { id: 'c2b' }
+            }
+        };
+        let selectedCellId = 'c2a';
+        let nodeIdCounter = 10;
+
+        // ============================================================================
+        // INICIALIZACIÓN THREE.JS
+        // ============================================================================
+        const container = document.getElementById('viewport-container');
+        const canvas = document.getElementById('three-canvas');
+        const scene = new THREE.Scene();
+
+        const camera = new THREE.PerspectiveCamera(36, container.clientWidth / container.clientHeight, 1, 3000);
+        camera.position.set(170, 150, 190);
+
+        const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+        renderer.setSize(container.clientWidth, container.clientHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderer.shadowMap.enabled = false;
+
+        const controls = new THREE.OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.07;
+        controls.target.set(0, 18, 0);
+
+        const ambientLight = new THREE.AmbientLight(0xffffff, 0.72);
+        scene.add(ambientLight);
+
+        const dirLight1 = new THREE.DirectionalLight(0xffffff, 0.65);
+        dirLight1.position.set(150, 260, 140);
+        scene.add(dirLight1);
+
+        const dirLight2 = new THREE.DirectionalLight(0xdbeafe, 0.45);
+        dirLight2.position.set(-160, 140, -130);
+        scene.add(dirLight2);
+
+        const bottomFillLight = new THREE.DirectionalLight(0xf1f5f9, 0.35);
+        bottomFillLight.position.set(0, -150, 0);
+        scene.add(bottomFillLight);
+
+        const gridHelper = new THREE.GridHelper(500, 50, 0x94a3b8, 0xbec5d1);
+        gridHelper.position.y = -0.05;
+        scene.add(gridHelper);
+
+        const trayGroup = new THREE.Group();
+        scene.add(trayGroup);
+
+        const trayMaterial = new THREE.MeshStandardMaterial({
+            color: state.color,
+            roughness: 0.38,
+            metalness: 0.05,
+            side: THREE.FrontSide
+        });
+
+        const edgeLineMaterial = new THREE.LineBasicMaterial({
+            color: 0xffffff,
+            transparent: true,
+            opacity: 0.22
+        });
+
+        // ============================================================================
+        // FUNCIONES DE ÁRBOL BSP (DIVISIONES DE CELDAS)
+        // ============================================================================
+        function getMaxAllowedPartitionHeight() {
+            if (state.modelType === 'divider') return 300;
+            const T = state.thickness;
+            if (state.stackable) {
+                const lipDepth = T * 1.4 + T + state.stackClearance + 0.6;
+                return Math.max(5, Math.floor(state.height - T - lipDepth));
+            } else {
+                return Math.max(5, Math.floor(state.height - T));
+            }
+        }
+
+        function syncPartitionHeightLimit() {
+            const maxH = getMaxAllowedPartitionHeight();
+            const slider = document.getElementById('inp-partHeight');
+            const badge = document.getElementById('badge-max-part');
+            if (!slider) return;
+
+            slider.max = maxH;
+            if (state.modelType === 'divider') {
+                badge.textContent = 'Sin límite';
+            } else {
+                badge.textContent = `Máx: ${maxH} mm (${state.stackable ? 'Apilable' : 'Plana'})`;
+            }
+
+            if (state.partHeight > maxH) {
+                state.partHeight = maxH;
+                slider.value = maxH;
+                document.getElementById('lbl-partHeight').textContent = maxH;
+            }
+        }
+
+        function traverseBSP(node, x0, x1, y0, y1, parent, leaves, partitions) {
+            if (!node.split) {
+                leaves.push({ node, x0, x1, y0, y1, parent });
+                return;
+            }
+            const T = state.thickness;
+            if (node.split === 'V') {
+                const splitX = x0 + (x1 - x0) * node.ratio;
+                partitions.push({ dir: 'V', pos: splitX, c0: y0, c1: y1, node });
+                traverseBSP(node.left, x0, splitX - T / 2, y0, y1, node, leaves, partitions);
+                traverseBSP(node.right, splitX + T / 2, x1, y0, y1, node, leaves, partitions);
+            } else {
+                const splitY = y0 + (y1 - y0) * node.ratio;
+                partitions.push({ dir: 'H', pos: splitY, c0: x0, c1: x1, node });
+                traverseBSP(node.left, x0, x1, y0, splitY - T / 2, node, leaves, partitions);
+                traverseBSP(node.right, x0, x1, splitY + T / 2, y1, node, leaves, partitions);
+            }
+        }
+
+        function getInnerBounds() {
+            if (state.modelType === 'divider') {
+                return {
+                    innerW: state.width,
+                    innerD: state.depth,
+                    x0: -state.width / 2,
+                    x1: state.width / 2,
+                    y0: -state.depth / 2,
+                    y1: state.depth / 2
+                };
+            }
+            const T = state.thickness;
+            const innerW = Math.max(10, state.width - 2 * T);
+            const innerD = Math.max(10, state.depth - 2 * T);
+            return {
+                innerW,
+                innerD,
+                x0: -innerW / 2,
+                x1: innerW / 2,
+                y0: -innerD / 2,
+                y1: innerD / 2
+            };
+        }
+
+        function getLayoutData() {
+            const bounds = getInnerBounds();
+            const leaves = [];
+            const partitions = [];
+            traverseBSP(bspRoot, bounds.x0, bounds.x1, bounds.y0, bounds.y1, null, leaves, partitions);
+            return { leaves, partitions, ...bounds };
+        }
+
+        function findNodeAndParent(node, targetId, parent = null) {
+            if (node.id === targetId) return { node, parent };
+            if (node.split) {
+                return findNodeAndParent(node.left, targetId, node) || findNodeAndParent(node.right, targetId, node);
+            }
+            return null;
+        }
+
+        function splitSelectedCell(dir) {
+            const found = findNodeAndParent(bspRoot, selectedCellId);
+            if (!found || found.node.split) return;
+            const leftId = 'c_' + (++nodeIdCounter);
+            const rightId = 'c_' + (++nodeIdCounter);
+            found.node.split = dir;
+            found.node.ratio = 0.5;
+            found.node.left = { id: leftId };
+            found.node.right = { id: rightId };
+            selectedCellId = leftId;
+            renderGridSVG();
+            rebuildModel();
+        }
+
+        function unsplitSelectedParent() {
+            const found = findNodeAndParent(bspRoot, selectedCellId);
+            if (!found || !found.parent) return;
+            const p = found.parent;
+            delete p.split;
+            delete p.ratio;
+            delete p.left;
+            delete p.right;
+            selectedCellId = p.id;
+            renderGridSVG();
+            rebuildModel();
+        }
+
+        function updateSelectedSplitRatio(val) {
+            const found = findNodeAndParent(bspRoot, selectedCellId);
+            if (!found || !found.parent) return;
+            const ratioPct = Math.max(10, Math.min(90, parseFloat(val)));
+            found.parent.ratio = ratioPct / 100;
+            renderGridSVG();
+            rebuildModel();
+        }
+
+        function updateSelectedCellByMm(mmVal) {
+            const found = findNodeAndParent(bspRoot, selectedCellId);
+            if (!found || !found.parent) return;
+            const parent = found.parent;
+            const { leaves } = getLayoutData();
+            const leafInfo = leaves.find(l => l.node.id === selectedCellId);
+            if (!leafInfo) return;
+
+            const isLeftChild = (parent.left.id === selectedCellId);
+            const T = state.thickness;
+            const isV = parent.split === 'V';
+
+            const currentSize = isV ? (leafInfo.x1 - leafInfo.x0) : (leafInfo.y1 - leafInfo.y0);
+            const currentRatio = isLeftChild ? parent.ratio : (1 - parent.ratio);
+            const parentSpan = (currentSize + T / 2) / currentRatio;
+
+            const targetMm = Math.max(6, parseFloat(mmVal) || currentSize);
+            let newChildRatio = (targetMm + T / 2) / parentSpan;
+            newChildRatio = Math.max(0.10, Math.min(0.90, newChildRatio));
+
+            parent.ratio = isLeftChild ? newChildRatio : (1 - newChildRatio);
+            renderGridSVG();
+            rebuildModel();
+        }
+
+        function buildUniformGridNode(cols, rows, cIdx = 0, rIdx = 0) {
+            if (cols > 1) {
+                return {
+                    id: 'n_' + (++nodeIdCounter),
+                    split: 'V',
+                    ratio: 1 / cols,
+                    left: buildUniformGridNode(1, rows, cIdx, rIdx),
+                    right: buildUniformGridNode(cols - 1, rows, cIdx + 1, rIdx)
+                };
+            }
+            if (rows > 1) {
+                return {
+                    id: 'n_' + (++nodeIdCounter),
+                    split: 'H',
+                    ratio: 1 / rows,
+                    left: { id: 'leaf_' + (++nodeIdCounter) },
+                    right: buildUniformGridNode(1, rows - 1, cIdx, rIdx + 1)
+                };
+            }
+            return { id: 'leaf_' + (++nodeIdCounter) };
+        }
+
+        function applyQuickGrid(cols, rows) {
+            bspRoot = buildUniformGridNode(cols, rows);
+            const { leaves } = getLayoutData();
+            selectedCellId = leaves[0].node.id;
+            renderGridSVG();
+            rebuildModel();
+        }
+
+        function applyCustomQuickGrid() {
+            const cols = Math.max(1, Math.min(8, parseInt(document.getElementById('custom-cols').value) || 2));
+            const rows = Math.max(1, Math.min(8, parseInt(document.getElementById('custom-rows').value) || 2));
+            applyQuickGrid(cols, rows);
+        }
+
+        function applyPresetBento() {
+            bspRoot = {
+                id: 'root',
+                split: 'V',
+                ratio: 0.38,
+                left: { id: 'c1' },
+                right: {
+                    id: 'c2',
+                    split: 'H',
+                    ratio: 0.5,
+                    left: { id: 'c2a' },
+                    right: { id: 'c2b' }
+                }
+            };
+            selectedCellId = 'c2a';
+            renderGridSVG();
+            rebuildModel();
+        }
+
+        function renderGridSVG() {
+            const svg = document.getElementById('grid-svg');
+            const { leaves, innerW, innerD, x0, y0 } = getLayoutData();
+            document.getElementById('grid-total-dims-label').textContent = `${Math.round(innerW)} × ${Math.round(innerD)} mm`;
+
+            const pad = 12;
+            const maxW = 240 - pad * 2;
+            const maxH = 160 - pad * 2;
+            const scale = Math.min(maxW / innerW, maxH / innerD);
+            const drawW = innerW * scale;
+            const drawH = innerD * scale;
+            const offsetX = (240 - drawW) / 2;
+            const offsetY = (160 - drawH) / 2;
+
+            let html = `<rect x="${offsetX - 3}" y="${offsetY - 3}" width="${drawW + 6}" height="${drawH + 6}" rx="6" fill="#0f172a" stroke="#38bdf8" stroke-width="1.5"/>`;
+
+            leaves.forEach(leaf => {
+                const lx = offsetX + (leaf.x0 - x0) * scale;
+                const ly = offsetY + (leaf.y0 - y0) * scale;
+                const lw = (leaf.x1 - leaf.x0) * scale;
+                const lh = (leaf.y1 - leaf.y0) * scale;
+                const realW = (leaf.x1 - leaf.x0).toFixed(0);
+                const realH = (leaf.y1 - leaf.y0).toFixed(0);
+                const isSel = leaf.node.id === selectedCellId;
+
+                html += `
+                    <g onclick="selectCell('${leaf.node.id}')" style="cursor:pointer">
+                        <rect x="${lx + 1}" y="${ly + 1}" width="${Math.max(2, lw - 2)}" height="${Math.max(2, lh - 2)}" rx="3"
+                              fill="${isSel ? '#e0f2fe' : '#ffffff'}"
+                              stroke="${isSel ? '#0284c7' : '#94a3b8'}"
+                              stroke-width="${isSel ? '2' : '1'}"/>
+                        ${lw > 24 && lh > 16 ? `
+                            <text x="${lx + lw / 2}" y="${ly + lh / 2 + 3}" text-anchor="middle" font-family="ui-monospace, Consolas, monospace" font-size="8.5" font-weight="700" fill="${isSel ? '#0369a1' : '#334155'}">
+                                ${realW}×${realH}
+                            </text>
+                        ` : ''}
+                    </g>
+                `;
+            });
+
+            svg.innerHTML = html;
+
+            const found = findNodeAndParent(bspRoot, selectedCellId);
+            const leafInfo = leaves.find(l => l.node.id === selectedCellId);
+            if (leafInfo) {
+                const rw = (leafInfo.x1 - leafInfo.x0).toFixed(1);
+                const rh = (leafInfo.y1 - leafInfo.y0).toFixed(1);
+                document.getElementById('selected-cell-title').textContent = `Celda (${rw} × ${rh} mm)`;
+            }
+
+            const btnUnsplit = document.getElementById('btn-unsplit');
+            const ratioBox = document.getElementById('split-ratio-box');
+            if (found && found.parent) {
+                btnUnsplit.classList.remove('hidden');
+                ratioBox.classList.remove('hidden');
+                const isLeft = found.parent.left.id === selectedCellId;
+                const pct = ((isLeft ? found.parent.ratio : (1 - found.parent.ratio)) * 100);
+                document.getElementById('inp-splitRatio').value = pct.toFixed(1);
+                document.getElementById('lbl-splitRatio').textContent = pct.toFixed(1);
+
+                const isV = found.parent.split === 'V';
+                document.getElementById('lbl-split-axis-name').textContent = isV ? 'Ancho Celda (W):' : 'Fondo Celda (D):';
+                if (leafInfo) {
+                    const currentMm = isV ? (leafInfo.x1 - leafInfo.x0) : (leafInfo.y1 - leafInfo.y0);
+                    document.getElementById('inp-cell-exact-mm').value = currentMm.toFixed(1);
+                }
+            } else {
+                btnUnsplit.classList.add('hidden');
+                ratioBox.classList.add('hidden');
+            }
+        }
+
+        function selectCell(id) {
+            selectedCellId = id;
+            renderGridSVG();
+        }
+
+        // ============================================================================
+        // MOTOR GEOMÉTRICO MANIFOLD (CERO BORDES ABIERTOS / 0 OPEN EDGES)
+        // ============================================================================
+        function getRoundedRectContour(w, d, r, segs = 8) {
+            const safeR = Math.max(0.1, Math.min(r, w / 2 - 0.05, d / 2 - 0.05));
+            const pts = [];
+            const corners = [
+                { cx: w / 2 - safeR, cz: d / 2 - safeR, a0: 0, a1: Math.PI / 2 },
+                { cx: -w / 2 + safeR, cz: d / 2 - safeR, a0: Math.PI / 2, a1: Math.PI },
+                { cx: -w / 2 + safeR, cz: -d / 2 + safeR, a0: Math.PI, a1: 1.5 * Math.PI },
+                { cx: w / 2 - safeR, cz: -d / 2 + safeR, a0: 1.5 * Math.PI, a1: 2 * Math.PI }
+            ];
+            for (const c of corners) {
+                for (let i = 0; i <= segs; i++) {
+                    const a = c.a0 + (c.a1 - c.a0) * (i / segs);
+                    pts.push(new THREE.Vector2(c.cx + Math.cos(a) * safeR, c.cz + Math.sin(a) * safeR));
+                }
+            }
+            return pts;
+        }
+
+        function ensurePolygonWinding(pts, wantCCW) {
+            let area2 = 0;
+            for (let i = 0; i < pts.length; i++) {
+                const p1 = pts[i];
+                const p2 = pts[(i + 1) % pts.length];
+                area2 += (p1.x * p2.y - p2.x * p1.y);
+            }
+            const isCCW = area2 > 0;
+            if (isCCW !== wantCCW) {
+                return [...pts].reverse();
+            }
+            return pts;
+        }
+
+        function buildLoftedRingLayer(y0, y1, outW0, outD0, outR0, inW0, inD0, inR0, outW1, outD1, outR1, inW1, inD1, inR1, segs = 8) {
+            const o0 = getRoundedRectContour(outW0, outD0, outR0, segs);
+            const i0 = getRoundedRectContour(inW0, inD0, inR0, segs);
+            const o1 = getRoundedRectContour(outW1, outD1, outR1, segs);
+            const i1 = getRoundedRectContour(inW1, inD1, inR1, segs);
+
+            const n = o0.length;
+            const positions = [];
+
+            function pushTri(a, b, c) {
+                positions.push(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z);
+            }
+            function pushQuad(p00, p10, p11, p01) {
+                pushTri(p00, p10, p11);
+                pushTri(p00, p11, p01);
+            }
+
+            for (let k = 0; k < n; k++) {
+                const kn = (k + 1) % n;
+
+                const vo0_a = new THREE.Vector3(o0[k].x, y0, o0[k].y);
+                const vo0_b = new THREE.Vector3(o0[kn].x, y0, o0[kn].y);
+                const vo1_a = new THREE.Vector3(o1[k].x, y1, o1[k].y);
+                const vo1_b = new THREE.Vector3(o1[kn].x, y1, o1[kn].y);
+                pushQuad(vo0_a, vo1_a, vo1_b, vo0_b);
+
+                const vi0_a = new THREE.Vector3(i0[k].x, y0, i0[k].y);
+                const vi0_b = new THREE.Vector3(i0[kn].x, y0, i0[kn].y);
+                const vi1_a = new THREE.Vector3(i1[k].x, y1, i1[k].y);
+                const vi1_b = new THREE.Vector3(i1[kn].x, y1, i1[kn].y);
+                pushQuad(vi0_a, vi0_b, vi1_b, vi1_a);
+
+                pushQuad(vo1_a, vi1_a, vi1_b, vo1_b);
+                pushQuad(vo0_a, vo0_b, vi0_b, vi0_a);
+            }
+
+            const geo = new THREE.BufferGeometry();
+            geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+            geo.computeVertexNormals();
+            return geo;
+        }
+
+        function createHolePolygon(cx, cy, size, type) {
+            const r = size / 2;
+            let pts = [];
+            if (type === 'hex') {
+                for (let i = 0; i < 6; i++) {
+                    const a = Math.PI / 2 + (i * Math.PI) / 3;
+                    pts.push(new THREE.Vector2(cx + Math.cos(a) * r, cy + Math.sin(a) * r));
+                }
+            } else if (type === 'diamond') {
+                pts.push(new THREE.Vector2(cx, cy + r * 1.15));
+                pts.push(new THREE.Vector2(cx - r * 0.85, cy));
+                pts.push(new THREE.Vector2(cx, cy - r * 1.15));
+                pts.push(new THREE.Vector2(cx + r * 0.85, cy));
+            } else if (type === 'teardrop') {
+                const arcR = r * 0.85;
+                const arcCy = cy - r * 0.25;
+                const apexY = cy + r * 1.15;
+                const segs = 12;
+                pts.push(new THREE.Vector2(cx, apexY));
+                for (let i = 0; i <= segs; i++) {
+                    const a = Math.PI * 0.78 + (Math.PI * 1.44) * (i / segs);
+                    pts.push(new THREE.Vector2(cx + Math.cos(a) * arcR, arcCy + Math.sin(a) * arcR));
+                }
+            } else if (type === 'slot_pointed') {
+                const halfW = r * 0.56;
+                const tipH = halfW;
+                const straightHalfH = Math.max(0.5, r * 1.45 - tipH);
+                pts.push(new THREE.Vector2(cx, cy + straightHalfH + tipH));
+                pts.push(new THREE.Vector2(cx - halfW, cy + straightHalfH));
+                pts.push(new THREE.Vector2(cx - halfW, cy - straightHalfH));
+                pts.push(new THREE.Vector2(cx, cy - straightHalfH - tipH));
+                pts.push(new THREE.Vector2(cx + halfW, cy - straightHalfH));
+                pts.push(new THREE.Vector2(cx + halfW, cy + straightHalfH));
+            } else {
+                const segs = 16;
+                for (let i = 0; i < segs; i++) {
+                    const a = (i / segs) * Math.PI * 2;
+                    pts.push(new THREE.Vector2(cx + Math.cos(a) * r, cy + Math.sin(a) * r));
+                }
+            }
+            return ensurePolygonWinding(pts, false);
+        }
+
+        function scaleHoleContour(pts, delta) {
+            let cx = 0, cy = 0;
+            for (const p of pts) { cx += p.x; cy += p.y; }
+            cx /= pts.length;
+            cy /= pts.length;
+
+            return pts.map(p => {
+                const vx = p.x - cx;
+                const vy = p.y - cy;
+                const len = Math.hypot(vx, vy) || 1;
+                const newLen = Math.max(0.2, len + delta);
+                const scale = newLen / len;
+                return new THREE.Vector2(cx + vx * scale, cy + vy * scale);
+            });
+        }
+
+        // Genera una placa perforada 100% ESTANCA (0 open edges)
+        function buildChamferedPlateGeometry(outerContour, thickness, holePolygons, chamferAmt = 0.4, bottomChamfer = 0) {
+            const outerCCW = ensurePolygonWinding(outerContour, true);
+            const ch = Math.max(0, Math.min(chamferAmt, thickness * 0.42));
+            const bCh = Math.max(0, Math.min(bottomChamfer, thickness * 0.45));
+            const positions = [];
+
+            function pushTri(a, b, c) {
+                positions.push(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z);
+            }
+            function pushQuad(p00, p10, p11, p01) {
+                pushTri(p00, p10, p11);
+                pushTri(p00, p11, p01);
+            }
+
+            if (ch <= 0.02 || holePolygons.length === 0) {
+                const shape = new THREE.Shape(outerCCW);
+                holePolygons.forEach(hPts => {
+                    const path = new THREE.Path(ensurePolygonWinding(hPts, false));
+                    shape.holes.push(path);
+                });
+                const geo = new THREE.ExtrudeGeometry(shape, { depth: thickness, bevelEnabled: false });
+                return geo;
+            }
+
+            const frontHoles = holePolygons.map(h => scaleHoleContour(h, ch));
+            const throatHoles = holePolygons.map(h => h);
+
+            // 1. Cara Frontal (z = thickness)
+            const frontShape = new THREE.Shape(outerCCW);
+            frontHoles.forEach(h => frontShape.holes.push(new THREE.Path(ensurePolygonWinding(h, false))));
+            const frontGeo = new THREE.ShapeGeometry(frontShape);
+            const fPos = frontGeo.attributes.position.array;
+            const fIdx = frontGeo.index ? frontGeo.index.array : null;
+            if (fIdx) {
+                for (let i = 0; i < fIdx.length; i += 3) {
+                    const i0 = fIdx[i] * 3, i1 = fIdx[i + 1] * 3, i2 = fIdx[i + 2] * 3;
+                    positions.push(
+                        fPos[i0], fPos[i0 + 1], thickness,
+                        fPos[i1], fPos[i1 + 1], thickness,
+                        fPos[i2], fPos[i2 + 1], thickness
+                    );
+                }
+            }
+
+            // 2. Cara Trasera (z = 0)
+            const backOuter = bCh > 0 ? scaleHoleContour(outerCCW, -bCh) : outerCCW;
+            const backShape = new THREE.Shape(backOuter);
+            frontHoles.forEach(h => backShape.holes.push(new THREE.Path(ensurePolygonWinding(h, false))));
+            const backGeo = new THREE.ShapeGeometry(backShape);
+            const bPos = backGeo.attributes.position.array;
+            const bIdx = backGeo.index ? backGeo.index.array : null;
+            if (bIdx) {
+                for (let i = 0; i < bIdx.length; i += 3) {
+                    const i0 = bIdx[i] * 3, i1 = bIdx[i + 1] * 3, i2 = bIdx[i + 2] * 3;
+                    positions.push(
+                        bPos[i0], bPos[i0 + 1], 0,
+                        bPos[i2], bPos[i2 + 1], 0,
+                        bPos[i1], bPos[i1 + 1], 0
+                    );
+                }
+            }
+
+            // 3. Cierre Perimetral Exterior Estanco (garantiza 0 open edges en cualquier placa)
+            const nOut = outerCCW.length;
+            for (let k = 0; k < nOut; k++) {
+                const kn = (k + 1) % nOut;
+                if (bCh > 0) {
+                    const p00 = new THREE.Vector3(backOuter[k].x, backOuter[k].y, 0);
+                    const p10 = new THREE.Vector3(backOuter[kn].x, backOuter[kn].y, 0);
+                    const pm0 = new THREE.Vector3(outerCCW[k].x, outerCCW[k].y, bCh);
+                    const pm1 = new THREE.Vector3(outerCCW[kn].x, outerCCW[kn].y, bCh);
+                    const p01 = new THREE.Vector3(outerCCW[k].x, outerCCW[k].y, thickness);
+                    const p11 = new THREE.Vector3(outerCCW[kn].x, outerCCW[kn].y, thickness);
+                    pushQuad(p00, p10, pm1, pm0);
+                    pushQuad(pm0, pm1, p11, p01);
+                } else {
+                    const p00 = new THREE.Vector3(outerCCW[k].x, outerCCW[k].y, 0);
+                    const p10 = new THREE.Vector3(outerCCW[kn].x, outerCCW[kn].y, 0);
+                    const p11 = new THREE.Vector3(outerCCW[kn].x, outerCCW[kn].y, thickness);
+                    const p01 = new THREE.Vector3(outerCCW[k].x, outerCCW[k].y, thickness);
+                    pushQuad(p00, p10, p11, p01);
+                }
+            }
+
+            // 4. Paredes interiores de cada agujero con doble biselado indexado
+            const zF = thickness;
+            const zF_in = thickness - ch;
+            const zB_in = ch;
+            const zB = 0;
+
+            for (let hIdx = 0; hIdx < throatHoles.length; hIdx++) {
+                const fPts = frontHoles[hIdx];
+                const tPts = throatHoles[hIdx];
+                const m = tPts.length;
+                for (let k = 0; k < m; k++) {
+                    const kn = (k + 1) % m;
+
+                    const pf0 = new THREE.Vector3(fPts[k].x, fPts[k].y, zF);
+                    const pf1 = new THREE.Vector3(fPts[kn].x, fPts[kn].y, zF);
+                    const ptf0 = new THREE.Vector3(tPts[k].x, tPts[k].y, zF_in);
+                    const ptf1 = new THREE.Vector3(tPts[kn].x, tPts[kn].y, zF_in);
+                    pushQuad(pf0, pf1, ptf1, ptf0);
+
+                    const ptb0 = new THREE.Vector3(tPts[k].x, tPts[k].y, zB_in);
+                    const ptb1 = new THREE.Vector3(tPts[kn].x, tPts[kn].y, zB_in);
+                    pushQuad(ptf0, ptf1, ptb1, ptb0);
+
+                    const pb0 = new THREE.Vector3(fPts[k].x, fPts[k].y, zB);
+                    const pb1 = new THREE.Vector3(fPts[kn].x, fPts[kn].y, zB);
+                    pushQuad(ptb0, ptb1, pb1, pb0);
+                }
+            }
+
+            const geo = new THREE.BufferGeometry();
+            geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+            geo.computeVertexNormals();
+            return geo;
+        }
+
+        function generateCenteredGridHoles(spanX0, spanX1, spanY0, spanY1, holeSize, spacing, type, maskFn = null) {
+            const stepX = holeSize + spacing;
+            const stepY = (type === 'hex') ? (holeSize + spacing) * 0.866 : (holeSize + spacing);
+            const r = holeSize / 2;
+
+            const availW = (spanX1 - spanX0) - 2 * r;
+            const availH = (spanY1 - spanY0) - 2 * r;
+            if (availW < 0 || availH < 0) return [];
+
+            const cols = Math.floor(availW / stepX) + 1;
+            const rows = Math.floor(availH / stepY) + 1;
+            if (cols <= 0 || rows <= 0) return [];
+
+            const totalSpanX = (cols - 1) * stepX;
+            const totalSpanY = (rows - 1) * stepY;
+            const startX = (spanX0 + spanX1) / 2 - totalSpanX / 2;
+            const startY = (spanY0 + spanY1) / 2 - totalSpanY / 2;
+
+            const holes = [];
+            for (let row = 0; row < rows; row++) {
+                const cy = startY + row * stepY;
+                const isStaggered = (type === 'hex' && (row % 2 === 1));
+                const rowCols = isStaggered ? cols - 1 : cols;
+                const rowStartX = isStaggered ? startX + stepX / 2 : startX;
+
+                for (let col = 0; col < rowCols; col++) {
+                    const cx = rowStartX + col * stepX;
+                    if (cx - r < spanX0 - 0.01 || cx + r > spanX1 + 0.01) continue;
+                    if (cy - r < spanY0 - 0.01 || cy + r > spanY1 + 0.01) continue;
+                    if (maskFn && maskFn(cx, cy)) continue;
+                    holes.push(createHolePolygon(cx, cy, holeSize, type));
+                }
+            }
+            return holes;
+        }
+
+        function buildPerforatedWallPanel(panelW, panelH, T, yStart, yEnd, wallSide, partitions, innerW, innerD, hasLabelOnThisWall) {
+            const outerPts = [
+                new THREE.Vector2(-panelW / 2, yStart),
+                new THREE.Vector2(panelW / 2, yStart),
+                new THREE.Vector2(panelW / 2, yEnd),
+                new THREE.Vector2(-panelW / 2, yEnd)
+            ];
+
+            let holePolygons = [];
+            const holeAreaH = yEnd - yStart;
+            const holeSize = state.holeSize;
+            const spacing = state.holeSpacing;
+            const margin = Math.max(2.0, T * 0.9);
+            const eps = T * 0.65;
+
+            const touchingCoords = [];
+            partitions.forEach(p => {
+                if ((wallSide === 'front' || wallSide === 'back') && p.dir === 'V') {
+                    const touches = (wallSide === 'front')
+                        ? (p.c1 >= innerD / 2 - eps)
+                        : (p.c0 <= -innerD / 2 + eps);
+                    if (touches) touchingCoords.push(p.pos);
+                } else if ((wallSide === 'left' || wallSide === 'right') && p.dir === 'H') {
+                    const touches = (wallSide === 'right')
+                        ? (p.c1 >= innerW / 2 - eps)
+                        : (p.c0 <= -innerW / 2 + eps);
+                    if (touches) {
+                        const localCoord = (wallSide === 'right') ? -p.pos : p.pos;
+                        touchingCoords.push(localCoord);
+                    }
+                }
+            });
+
+            touchingCoords.sort((a, b) => a - b);
+
+            if (state.wallPattern && holeAreaH > holeSize + 3) {
+                const spanY0 = yStart + margin;
+                const spanY1 = yEnd - margin;
+
+                const spans = [];
+                let cursor = -panelW / 2 + margin;
+                const safeHalfWall = T / 2 + Math.max(1.4, spacing * 0.6);
+
+                for (const tc of touchingCoords) {
+                    const rightEdge = tc - safeHalfWall;
+                    if (rightEdge > cursor + holeSize) {
+                        spans.push([cursor, rightEdge]);
+                    }
+                    cursor = Math.max(cursor, tc + safeHalfWall);
+                }
+                const finalRight = panelW / 2 - margin;
+                if (finalRight > cursor + holeSize) {
+                    spans.push([cursor, finalRight]);
+                }
+
+                const labelW = Math.min(panelW * 0.56, 54);
+                const labelYMin = yEnd - 15;
+                const maskFn = hasLabelOnThisWall
+                    ? (cx, cy) => (Math.abs(cx) < labelW / 2 + 2.5 && cy > labelYMin - 2)
+                    : null;
+
+                for (const [sx0, sx1] of spans) {
+                    const spanHoles = generateCenteredGridHoles(sx0, sx1, spanY0, spanY1, holeSize, spacing, state.patternType, maskFn);
+                    holePolygons.push(...spanHoles);
+                }
+            }
+
+            return buildChamferedPlateGeometry(outerPts, T, holePolygons, state.holeChamfer, 0);
+        }
+
+        function buildClippedPartitionGeometry(p, T, y0, y1, innerW, innerD, cornerR) {
+            const isV = p.dir === 'V';
+            const perpPos = p.pos;
+            const c0 = p.c0;
+            const c1 = p.c1;
+
+            const safeR = Math.max(0.2, Math.min(cornerR, innerW / 2 - 0.1, innerD / 2 - 0.1));
+            const halfMaxPerp = (isV ? innerW / 2 : innerD / 2);
+            const halfMaxAlong = (isV ? innerD / 2 : innerW / 2);
+
+            let clipLimit = halfMaxAlong;
+            const absPerp = Math.abs(perpPos) + T / 2;
+            const cornerThreshold = halfMaxPerp - safeR;
+            if (absPerp > cornerThreshold) {
+                const dx = Math.min(safeR, absPerp - cornerThreshold);
+                const dy = Math.sqrt(Math.max(0, safeR * safeR - dx * dx));
+                clipLimit = (halfMaxAlong - safeR) + dy;
+            }
+
+            const s0 = Math.max(c0 - 0.02, -clipLimit);
+            const s1 = Math.min(c1 + 0.02, clipLimit);
+            if (s1 - s0 < 1.0) return null;
+
+            const partLen = s1 - s0;
+            const partH = y1 - y0;
+            const midC = (s0 + s1) / 2;
+
+            const outerPts = [
+                new THREE.Vector2(-partLen / 2, y0),
+                new THREE.Vector2(partLen / 2, y0),
+                new THREE.Vector2(partLen / 2, y1),
+                new THREE.Vector2(-partLen / 2, y1)
+            ];
+
+            let holePolygons = [];
+            const holeSize = state.holeSize;
+            const spacing = state.holeSpacing;
+            const margin = Math.max(2.0, T * 0.9);
+
+            if (state.partitionPattern && partH > holeSize + 4 && partLen > holeSize + 4) {
+                const { partitions } = getLayoutData();
+                const crossCoords = [];
+                partitions.forEach(other => {
+                    if (other === p || other.dir === p.dir) return;
+                    if (perpPos >= other.c0 - T && perpPos <= other.c1 + T) {
+                        crossCoords.push(other.pos - midC);
+                    }
+                });
+                crossCoords.sort((a, b) => a - b);
+
+                const spans = [];
+                let cursor = -partLen / 2 + margin;
+                const safeHalf = T / 2 + Math.max(1.4, spacing * 0.6);
+
+                for (const cc of crossCoords) {
+                    const rightEdge = cc - safeHalf;
+                    if (rightEdge > cursor + holeSize) {
+                        spans.push([cursor, rightEdge]);
+                    }
+                    cursor = Math.max(cursor, cc + safeHalf);
+                }
+                const finalRight = partLen / 2 - margin;
+                if (finalRight > cursor + holeSize) {
+                    spans.push([cursor, finalRight]);
+                }
+
+                for (const [sx0, sx1] of spans) {
+                    const holes = generateCenteredGridHoles(sx0, sx1, y0 + margin, y1 - margin, holeSize, spacing, state.patternType);
+                    holePolygons.push(...holes);
+                }
+            }
+
+            const geo = buildChamferedPlateGeometry(outerPts, T, holePolygons, state.holeChamfer, 0);
+            geo.translate(0, 0, -T / 2);
+
+            if (isV) {
+                geo.rotateY(Math.PI / 2);
+                geo.translate(perpPos, 0, midC);
+            } else {
+                geo.translate(midC, 0, perpPos);
+            }
+            return geo;
+        }
+
+        function addMeshToTray(geo) {
+            if (!geo) return;
+            const mesh = new THREE.Mesh(geo, trayMaterial);
+            trayGroup.add(mesh);
+
+            const edges = new THREE.EdgesGeometry(geo, 32);
+            const line = new THREE.LineSegments(edges, edgeLineMaterial);
+            trayGroup.add(line);
+        }
+
+        // ============================================================================
+        // RECONSTRUCCIÓN SEGÚN TIPO DE PIEZA (CAJA, SEPARADORES O TAPA)
+        // ============================================================================
+        function rebuildModel() {
+            while (trayGroup.children.length > 0) {
+                const obj = trayGroup.children[0];
+                if (obj.geometry) obj.geometry.dispose();
+                trayGroup.remove(obj);
+            }
+
+            if (state.modelType === 'box') {
+                rebuildBox();
+            } else if (state.modelType === 'divider') {
+                rebuildStandaloneDividers();
+            } else if (state.modelType === 'lid') {
+                rebuildLid();
+            }
+
+            updateModelStats();
+        }
+
+        // 1. GENERADOR DE CAJA COMPLETA CON CHAFLÁN ANTI PIE DE ELEFANTE
+        function rebuildBox() {
+            const W = state.width;
+            const D = state.depth;
+            const H = state.height;
+            const T = state.thickness;
+            const R = Math.min(state.fillet, Math.min(W, D) / 2 - 1);
+            const innerW = W - 2 * T;
+            const innerD = D - 2 * T;
+            const innerR = Math.max(0.5, R - T);
+            const partH = Math.min(state.partHeight, H - T);
+            const { leaves, partitions } = getLayoutData();
+            const efChamfer = 0.6;
+
+            let yWallStart = T;
+
+            if (state.stackable) {
+                const cl = state.stackClearance;
+                const lipH = T * 1.4;
+                const slopeH = T + cl;
+                const totalStackBaseH = lipH + slopeH + T;
+
+                const stOutW = W - 2 * T - 2 * cl;
+                const stOutD = D - 2 * T - 2 * cl;
+                const stOutR = Math.max(0.5, R - T - cl);
+                const stInW = stOutW - 2 * T;
+                const stInD = stOutD - 2 * T;
+                const stInR = Math.max(0.3, stOutR - T);
+
+                const floorPts = getRoundedRectContour(stOutW, stOutD, stOutR, 8);
+                let floorHoles = [];
+                if (state.bottomPattern) {
+                    const margin = Math.max(1.8, T * 0.85);
+                    leaves.forEach(leaf => {
+                        const scaleX = stInW / innerW;
+                        const scaleZ = stInD / innerD;
+                        const lx0 = leaf.x0 * scaleX + margin;
+                        const lx1 = leaf.x1 * scaleX - margin;
+                        const ly0 = -leaf.y1 * scaleZ + margin;
+                        const ly1 = -leaf.y0 * scaleZ - margin;
+                        const cellHoles = generateCenteredGridHoles(lx0, lx1, ly0, ly1, state.holeSize, state.holeSpacing, state.patternType);
+                        floorHoles.push(...cellHoles);
+                    });
+                }
+                const floorGeo = buildChamferedPlateGeometry(floorPts, T, floorHoles, state.holeChamfer, efChamfer);
+                floorGeo.rotateX(-Math.PI / 2);
+                addMeshToTray(floorGeo);
+
+                const lipY0 = T;
+                const lipY1 = T + lipH;
+                if (state.snapFit && lipH >= 1.8) {
+                    const bump = 0.35;
+                    const midY = (lipY0 + lipY1) / 2;
+                    const bumpHalfH = Math.min(0.65, lipH * 0.32);
+
+                    const lowerLip = buildLoftedRingLayer(
+                        lipY0, midY - bumpHalfH,
+                        stOutW, stOutD, stOutR, stInW, stInD, stInR,
+                        stOutW, stOutD, stOutR, stInW, stInD, stInR,
+                        8
+                    );
+                    addMeshToTray(lowerLip);
+
+                    const bumpIn = buildLoftedRingLayer(
+                        midY - bumpHalfH, midY,
+                        stOutW, stOutD, stOutR, stInW, stInD, stInR,
+                        stOutW + 2 * bump, stOutD + 2 * bump, stOutR + bump, stInW, stInD, stInR,
+                        8
+                    );
+                    addMeshToTray(bumpIn);
+
+                    const bumpOut = buildLoftedRingLayer(
+                        midY, midY + bumpHalfH,
+                        stOutW + 2 * bump, stOutD + 2 * bump, stOutR + bump, stInW, stInD, stInR,
+                        stOutW, stOutD, stOutR, stInW, stInD, stInR,
+                        8
+                    );
+                    addMeshToTray(bumpOut);
+
+                    const upperLip = buildLoftedRingLayer(
+                        midY + bumpHalfH, lipY1,
+                        stOutW, stOutD, stOutR, stInW, stInD, stInR,
+                        stOutW, stOutD, stOutR, stInW, stInD, stInR,
+                        8
+                    );
+                    addMeshToTray(upperLip);
+                } else {
+                    const lipRing = buildLoftedRingLayer(
+                        lipY0, lipY1,
+                        stOutW, stOutD, stOutR, stInW, stInD, stInR,
+                        stOutW, stOutD, stOutR, stInW, stInD, stInR,
+                        8
+                    );
+                    addMeshToTray(lipRing);
+                }
+
+                const slopeRing = buildLoftedRingLayer(
+                    T + lipH, totalStackBaseH,
+                    stOutW, stOutD, stOutR, stInW, stInD, stInR,
+                    W, D, R, innerW, innerD, innerR,
+                    8
+                );
+                addMeshToTray(slopeRing);
+
+                yWallStart = totalStackBaseH;
+            } else {
+                const floorPts = getRoundedRectContour(W, D, R, 8);
+                let floorHoles = [];
+                if (state.bottomPattern) {
+                    const margin = Math.max(2.0, T * 0.9);
+                    leaves.forEach(leaf => {
+                        const lx0 = leaf.x0 + margin;
+                        const lx1 = leaf.x1 - margin;
+                        const ly0 = -leaf.y1 + margin;
+                        const ly1 = -leaf.y0 - margin;
+                        const cellHoles = generateCenteredGridHoles(lx0, lx1, ly0, ly1, state.holeSize, state.holeSpacing, state.patternType);
+                        floorHoles.push(...cellHoles);
+                    });
+                }
+                const floorGeo = buildChamferedPlateGeometry(floorPts, T, floorHoles, state.holeChamfer, efChamfer);
+                floorGeo.rotateX(-Math.PI / 2);
+                addMeshToTray(floorGeo);
+
+                yWallStart = T;
+            }
+
+            const topRimH = Math.max(2.0, T * 1.1);
+            const yWallEnd = Math.max(yWallStart + 1.0, H - topRimH);
+            const cornerOuterR = Math.max(R, T + 0.5);
+            const straightW = Math.max(2, W - 2 * cornerOuterR);
+            const straightD = Math.max(2, D - 2 * cornerOuterR);
+
+            const isWidthLong = W >= D;
+            const labelOnFrontBack = state.labelTab && (
+                (state.labelSide === 'long' && isWidthLong) ||
+                (state.labelSide === 'short' && !isWidthLong)
+            );
+            const labelOnLeftRight = state.labelTab && (
+                (state.labelSide === 'long' && !isWidthLong) ||
+                (state.labelSide === 'short' && isWidthLong)
+            );
+
+            const frontGeo = buildPerforatedWallPanel(straightW, yWallEnd - yWallStart, T, yWallStart, yWallEnd, 'front', partitions, innerW, innerD, labelOnFrontBack);
+            frontGeo.translate(0, 0, D / 2 - T);
+            addMeshToTray(frontGeo);
+
+            const backGeo = buildPerforatedWallPanel(straightW, yWallEnd - yWallStart, T, yWallStart, yWallEnd, 'back', partitions, innerW, innerD, false);
+            backGeo.translate(0, 0, -D / 2);
+            addMeshToTray(backGeo);
+
+            const rightGeo = buildPerforatedWallPanel(straightD, yWallEnd - yWallStart, T, yWallStart, yWallEnd, 'right', partitions, innerW, innerD, labelOnLeftRight);
+            rightGeo.rotateY(Math.PI / 2);
+            rightGeo.translate(W / 2 - T, 0, 0);
+            addMeshToTray(rightGeo);
+
+            const leftGeo = buildPerforatedWallPanel(straightD, yWallEnd - yWallStart, T, yWallStart, yWallEnd, 'left', partitions, innerW, innerD, false);
+            leftGeo.rotateY(-Math.PI / 2);
+            leftGeo.translate(-W / 2 + T, 0, 0);
+            addMeshToTray(leftGeo);
+
+            const cornerArcSegs = 8;
+            const cornerSpecs = [
+                { cx: W / 2 - cornerOuterR, cz: D / 2 - cornerOuterR, a0: 0, a1: Math.PI / 2 },
+                { cx: -W / 2 + cornerOuterR, cz: D / 2 - cornerOuterR, a0: Math.PI / 2, a1: Math.PI },
+                { cx: -W / 2 + cornerOuterR, cz: -D / 2 + cornerOuterR, a0: Math.PI, a1: 1.5 * Math.PI },
+                { cx: W / 2 - cornerOuterR, cz: -D / 2 + cornerOuterR, a0: 1.5 * Math.PI, a1: 2 * Math.PI }
+            ];
+            const cInR = Math.max(0.2, cornerOuterR - T);
+
+            cornerSpecs.forEach(c => {
+                const cShape = new THREE.Shape();
+                for (let i = 0; i <= cornerArcSegs; i++) {
+                    const a = c.a0 + (c.a1 - c.a0) * (i / cornerArcSegs);
+                    const px = c.cx + Math.cos(a) * cornerOuterR;
+                    const pz = -(c.cz + Math.sin(a) * cornerOuterR);
+                    if (i === 0) cShape.moveTo(px, pz);
+                    else cShape.lineTo(px, pz);
+                }
+                for (let i = cornerArcSegs; i >= 0; i--) {
+                    const a = c.a0 + (c.a1 - c.a0) * (i / cornerArcSegs);
+                    const px = c.cx + Math.cos(a) * cInR;
+                    const pz = -(c.cz + Math.sin(a) * cInR);
+                    cShape.lineTo(px, pz);
+                }
+                cShape.closePath();
+
+                const cGeo = new THREE.ExtrudeGeometry(cShape, { depth: yWallEnd - yWallStart, bevelEnabled: false });
+                cGeo.rotateX(-Math.PI / 2);
+                cGeo.translate(0, yWallStart, 0);
+                addMeshToTray(cGeo);
+            });
+
+            if (state.snapFit && topRimH >= 2.0) {
+                const snapInset = 0.35;
+                const snapYMid = yWallEnd + (H - yWallEnd) * 0.45;
+                const snapHalfH = Math.min(0.65, (H - yWallEnd) * 0.32);
+
+                const topPart1 = buildLoftedRingLayer(
+                    yWallEnd, snapYMid - snapHalfH,
+                    W, D, R, innerW, innerD, innerR,
+                    W, D, R, innerW, innerD, innerR,
+                    8
+                );
+                addMeshToTray(topPart1);
+
+                const topPart2 = buildLoftedRingLayer(
+                    snapYMid - snapHalfH, snapYMid,
+                    W, D, R, innerW, innerD, innerR,
+                    W, D, R, Math.max(4, innerW - 2 * snapInset), Math.max(4, innerD - 2 * snapInset), Math.max(0.2, innerR - snapInset),
+                    8
+                );
+                addMeshToTray(topPart2);
+
+                const topPart3 = buildLoftedRingLayer(
+                    snapYMid, snapYMid + snapHalfH,
+                    W, D, R, Math.max(4, innerW - 2 * snapInset), Math.max(4, innerD - 2 * snapInset), Math.max(0.2, innerR - snapInset),
+                    W, D, R, innerW, innerD, innerR,
+                    8
+                );
+                addMeshToTray(topPart3);
+
+                const topPart4 = buildLoftedRingLayer(
+                    snapYMid + snapHalfH, H,
+                    W, D, R, innerW, innerD, innerR,
+                    W, D, R, innerW, innerD, innerR,
+                    8
+                );
+                addMeshToTray(topPart4);
+            } else {
+                const topRing = buildLoftedRingLayer(
+                    yWallEnd, H,
+                    W, D, R, innerW, innerD, innerR,
+                    W, D, R, innerW, innerD, innerR,
+                    8
+                );
+                addMeshToTray(topRing);
+            }
+
+            const pEnd = T + partH;
+            partitions.forEach(p => {
+                const pGeo = buildClippedPartitionGeometry(p, T, T, pEnd, innerW, innerD, innerR);
+                addMeshToTray(pGeo);
+            });
+
+            if (state.labelTab) {
+                const activeSpan = labelOnFrontBack ? straightW : straightD;
+                const lblW = Math.min(activeSpan * 0.56, 54);
+                const lblH = 12;
+                const lblDepth = 3.2;
+
+                const tabShape = new THREE.Shape();
+                tabShape.moveTo(0, 0);
+                tabShape.lineTo(lblDepth, lblDepth);
+                tabShape.lineTo(lblDepth, lblH);
+                tabShape.lineTo(0, lblH);
+                tabShape.closePath();
+
+                const tabGeo = new THREE.ExtrudeGeometry(tabShape, { depth: lblW, bevelEnabled: false });
+                if (labelOnFrontBack) {
+                    tabGeo.rotateY(-Math.PI / 2);
+                    tabGeo.translate(lblW / 2, H - lblH, D / 2);
+                } else {
+                    tabGeo.translate(W / 2, H - lblH, -lblW / 2);
+                }
+                addMeshToTray(tabGeo);
+            }
+        }
+
+        // 2. GENERADOR DE SOLO SEPARADORES (Para recipientes existentes)
+        function rebuildStandaloneDividers() {
+            const innerW = state.width;
+            const innerD = state.depth;
+            const H = state.partHeight;
+            const T = state.thickness;
+            const R = Math.min(state.fillet, Math.min(innerW, innerD) / 2 - 1);
+            const { partitions } = getLayoutData();
+
+            partitions.forEach(p => {
+                const pGeo = buildClippedPartitionGeometry(p, T, 0, H, innerW, innerD, R);
+                addMeshToTray(pGeo);
+            });
+
+            if (state.dividerBottomRim) {
+                const rimW = T * 2.8;
+                const rimH = Math.min(1.6, H * 0.25);
+                const safeR = Math.max(0.2, Math.min(R, innerW / 2 - 0.1, innerD / 2 - 0.1));
+
+                partitions.forEach(p => {
+                    const isV = p.dir === 'V';
+                    const perpPos = p.pos;
+                    const halfMaxPerp = isV ? innerW / 2 : innerD / 2;
+                    const halfMaxAlong = isV ? innerD / 2 : innerW / 2;
+
+                    let clipLimit = halfMaxAlong;
+                    const absPerp = Math.abs(perpPos) + rimW / 2;
+                    const cornerThreshold = halfMaxPerp - safeR;
+                    if (absPerp > cornerThreshold) {
+                        const dx = Math.min(safeR, absPerp - cornerThreshold);
+                        const dy = Math.sqrt(Math.max(0, safeR * safeR - dx * dx));
+                        clipLimit = (halfMaxAlong - safeR) + dy;
+                    }
+
+                    const s0 = Math.max(p.c0 - 0.02, -clipLimit);
+                    const s1 = Math.min(p.c1 + 0.02, clipLimit);
+                    const len = s1 - s0;
+                    const midC = (s0 + s1) / 2;
+
+                    if (len > 1.0) {
+                        const rimGeo = isV
+                            ? new THREE.BoxGeometry(rimW, rimH, len)
+                            : new THREE.BoxGeometry(len, rimH, rimW);
+                        rimGeo.translate(isV ? perpPos : midC, rimH / 2, isV ? midC : perpPos);
+                        addMeshToTray(rimGeo);
+                    }
+                });
+            }
+        }
+
+        // 3. GENERADOR DE TAPA LIGERA CON TETONES CILÍNDRICOS EN ESQUINAS
+        function rebuildLid() {
+            const W = state.width;
+            const D = state.depth;
+            const T = state.thickness;
+            const R = Math.min(state.fillet, Math.min(W, D) / 2 - 1);
+            const cl = state.lidClearance; // Holgura calibrada para ajuste firme de pivotes
+            const plateH = 1.6; // Placa superior ligera y opaca
+            const pegH = 3.2;   // Altura de los pivotes para mayor agarre lateral
+
+            // 1. Placa superior exterior ligera
+            const outPts = getRoundedRectContour(W, D, R, 8);
+            const plateShape = new THREE.Shape(outPts);
+            const plateGeo = new THREE.ExtrudeGeometry(plateShape, { depth: plateH, bevelEnabled: false });
+            plateGeo.rotateX(-Math.PI / 2);
+            plateGeo.translate(0, 0, 0);
+            addMeshToTray(plateGeo);
+
+            // 2. 4 Tetones cilíndricos biselados en las 4 esquinas interiores
+            // Con tolerancia ajustada hacen contacto firme contra el radio interior de las esquinas
+            const innerW = W - 2 * T - 2 * cl;
+            const innerD = D - 2 * T - 2 * cl;
+            const innerR = Math.max(1.5, R - T - cl);
+
+            // Radio del cilindro dimensionado para encajar tangente con fricción controlada
+            const pegRadius = Math.max(2.4, Math.min(4.8, innerR, Math.min(innerW, innerD) * 0.16));
+            const chamferH = Math.min(0.45, pegH * 0.2);
+            const straightH = pegH - chamferH;
+            const tipRadius = Math.max(1.8, pegRadius - chamferH);
+
+            const cornerSignX = [1, -1, -1, 1];
+            const cornerSignZ = [1, 1, -1, -1];
+
+            for (let i = 0; i < 4; i++) {
+                const cx = cornerSignX[i] * (innerW / 2 - pegRadius);
+                const cz = cornerSignZ[i] * (innerD / 2 - pegRadius);
+
+                if (state.snapFit) {
+                    const bumpR = pegRadius + 0.30;
+                    const ringCenterY = plateH + straightH * 0.55;
+                    const ringHalfH = 0.55;
+
+                    const baseSegH = Math.max(0.4, (ringCenterY - ringHalfH) - plateH);
+                    const g1 = new THREE.CylinderGeometry(pegRadius, pegRadius, baseSegH, 24);
+                    g1.translate(cx, plateH + baseSegH / 2, cz);
+                    addMeshToTray(g1);
+
+                    const g2 = new THREE.CylinderGeometry(bumpR, pegRadius, ringHalfH, 24);
+                    g2.translate(cx, plateH + baseSegH + ringHalfH / 2, cz);
+                    addMeshToTray(g2);
+
+                    const g3 = new THREE.CylinderGeometry(pegRadius, bumpR, ringHalfH, 24);
+                    g3.translate(cx, plateH + baseSegH + ringHalfH * 1.5, cz);
+                    addMeshToTray(g3);
+
+                    const remH = Math.max(0.3, (plateH + straightH) - (plateH + baseSegH + ringHalfH * 2));
+                    const g4 = new THREE.CylinderGeometry(pegRadius, pegRadius, remH, 24);
+                    g4.translate(cx, plateH + baseSegH + ringHalfH * 2 + remH / 2, cz);
+                    addMeshToTray(g4);
+                } else {
+                    const straightGeo = new THREE.CylinderGeometry(pegRadius, pegRadius, straightH, 24);
+                    straightGeo.translate(cx, plateH + straightH / 2, cz);
+                    addMeshToTray(straightGeo);
+                }
+
+                const chamferGeo = new THREE.CylinderGeometry(tipRadius, pegRadius, chamferH, 24);
+                chamferGeo.translate(cx, plateH + straightH + chamferH / 2, cz);
+                addMeshToTray(chamferGeo);
+            }
+
+            // 3. Si es Tapa Apilable Superior, añadimos borde macho arriba en la cara opuesta (y < 0)
+            if (state.lidStackable) {
+                const lipH = T * 1.4;
+                const slopeH = T + state.stackClearance;
+                const stOutW = W - 2 * T - 2 * state.stackClearance;
+                const stOutD = D - 2 * T - 2 * state.stackClearance;
+                const stOutR = Math.max(0.5, R - T - state.stackClearance);
+                const stInW = stOutW - 2 * T;
+                const stInD = stOutD - 2 * T;
+                const stInR = Math.max(0.3, stOutR - T);
+
+                const slopeRing = buildLoftedRingLayer(
+                    -slopeH, 0,
+                    stOutW, stOutD, stOutR, stInW, stInD, stInR,
+                    W, D, R, stInW, stInD, stInR,
+                    8
+                );
+                addMeshToTray(slopeRing);
+
+                const lipRing = buildLoftedRingLayer(
+                    -(slopeH + lipH), -slopeH,
+                    stOutW, stOutD, stOutR, stInW, stInD, stInR,
+                    stOutW, stOutD, stOutR, stInW, stInD, stInR,
+                    8
+                );
+                addMeshToTray(lipRing);
+            }
+        }
+
+        function updateModelStats() {
+            let totalTris = 0;
+            let totalVolMm3 = 0;
+
+            trayGroup.children.forEach(child => {
+                if (child.isMesh && child.geometry) {
+                    const pos = child.geometry.attributes.position;
+                    const idx = child.geometry.index;
+                    const triCount = idx ? idx.count / 3 : pos.count / 3;
+                    totalTris += triCount;
+
+                    const vA = new THREE.Vector3(), vB = new THREE.Vector3(), vC = new THREE.Vector3();
+                    for (let i = 0; i < triCount; i++) {
+                        if (idx) {
+                            vA.fromBufferAttribute(pos, idx.getX(i * 3));
+                            vB.fromBufferAttribute(pos, idx.getX(i * 3 + 1));
+                            vC.fromBufferAttribute(pos, idx.getX(i * 3 + 2));
+                        } else {
+                            vA.fromBufferAttribute(pos, i * 3);
+                            vB.fromBufferAttribute(pos, i * 3 + 1);
+                            vC.fromBufferAttribute(pos, i * 3 + 2);
+                        }
+                        totalVolMm3 += vA.dot(vB.cross(vC)) / 6.0;
+                    }
+                }
+            });
+
+            const grams = Math.max(1, Math.round(Math.abs(totalVolMm3) * 0.00124));
+            document.getElementById('stat-weight').textContent = `~${grams}g`;
+
+            if (state.modelType === 'box') {
+                document.getElementById('stat-dims').textContent = `${state.width} × ${state.depth} × ${state.height} mm`;
+            } else if (state.modelType === 'divider') {
+                document.getElementById('stat-dims').textContent = `${state.width} × ${state.depth} × ${state.partHeight} mm (Int)`;
+            } else {
+                document.getElementById('stat-dims').textContent = `${state.width} × ${state.depth} mm (Tapa)`;
+            }
+        }
+
+        // ============================================================================
+        // EXPORTADOR STL BINARIO Y GENERADOR OPENSCAD
+        // ============================================================================
+        function exportBinarySTL() {
+            let totalTriangles = 0;
+            const meshes = [];
+            trayGroup.children.forEach(c => {
+                if (c.isMesh && c.geometry) {
+                    const pos = c.geometry.attributes.position;
+                    const idx = c.geometry.index;
+                    const count = idx ? idx.count / 3 : pos.count / 3;
+                    totalTriangles += count;
+                    meshes.push({ pos, idx, count });
+                }
+            });
+
+            const buffer = new ArrayBuffer(84 + totalTriangles * 50);
+            const dv = new DataView(buffer);
+            const header = 'Caja3D Manifold STL Export';
+            for (let i = 0; i < header.length; i++) dv.setUint8(i, header.charCodeAt(i));
+            dv.setUint32(80, totalTriangles, true);
+
+            let offset = 84;
+            const vA = new THREE.Vector3(), vB = new THREE.Vector3(), vC = new THREE.Vector3();
+            const cb = new THREE.Vector3(), ab = new THREE.Vector3();
+
+            meshes.forEach(m => {
+                for (let i = 0; i < m.count; i++) {
+                    if (m.idx) {
+                        vA.fromBufferAttribute(m.pos, m.idx.getX(i * 3));
+                        vB.fromBufferAttribute(m.pos, m.idx.getX(i * 3 + 1));
+                        vC.fromBufferAttribute(m.pos, m.idx.getX(i * 3 + 2));
+                    } else {
+                        vA.fromBufferAttribute(m.pos, i * 3);
+                        vB.fromBufferAttribute(m.pos, i * 3 + 1);
+                        vC.fromBufferAttribute(m.pos, i * 3 + 2);
+                    }
+
+                    cb.subVectors(vC, vB);
+                    ab.subVectors(vA, vB);
+                    cb.cross(ab).normalize();
+
+                    dv.setFloat32(offset, cb.x, true); offset += 4;
+                    dv.setFloat32(offset, -cb.z, true); offset += 4;
+                    dv.setFloat32(offset, cb.y, true); offset += 4;
+
+                    [vA, vB, vC].forEach(v => {
+                        dv.setFloat32(offset, v.x, true); offset += 4;
+                        dv.setFloat32(offset, -v.z, true); offset += 4;
+                        dv.setFloat32(offset, v.y, true); offset += 4;
+                    });
+                    dv.setUint16(offset, 0, true); offset += 2;
+                }
+            });
+
+            const blob = new Blob([buffer], { type: 'application/octet-stream' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            const suffix = state.modelType === 'box' ? `${state.width}x${state.depth}x${state.height}`
+                         : state.modelType === 'divider' ? `Separadores_${state.width}x${state.depth}x${state.partHeight}`
+                         : `Tapa_${state.width}x${state.depth}`;
+            a.download = `Caja3D_${suffix}.stl`;
+            a.click();
+            URL.revokeObjectURL(url);
+        }
+
+        function generateOpenSCADCode() {
+            const { partitions } = getLayoutData();
+            let partLines = partitions.map(p => {
+                const len = (p.c1 - p.c0).toFixed(2);
+                const mid = ((p.c0 + p.c1) / 2).toFixed(2);
+                if (p.dir === 'V') {
+                    return `        translate([${p.pos.toFixed(2)}, ${mid}, base_z]) cube([Thickness, ${len}, part_h], center=false);`;
+                } else {
+                    return `        translate([${mid}, ${p.pos.toFixed(2)}, base_z]) cube([${len}, Thickness, part_h], center=false);`;
+                }
+            }).join('\n');
+
+            if (state.modelType === 'divider') {
+                return `// Script OpenSCAD generado por Caja3D - Modo Solo Separadores
+Inner_Width = ${state.width};
+Inner_Depth = ${state.depth};
+Partition_Height = ${state.partHeight};
+Thickness = ${state.thickness};
+Bottom_Rim = ${state.dividerBottomRim};
+$fn = 48;
+
+module dividers() {
+    base_z = 0;
+    part_h = Partition_Height;
+    union() {
+${partLines || '        // Sin divisiones'}
+    }
+}
+dividers();`;
+            }
+
+            if (state.modelType === 'lid') {
+                return `// Script OpenSCAD generado por Caja3D - Modo Tapa con Tetones en Esquinas
+Width = ${state.width};
+Depth = ${state.depth};
+Thickness = ${state.thickness};
+Fillet = ${state.fillet};
+Lid_Clearance = ${state.lidClearance};
+Lid_Stackable = ${state.lidStackable};
+$fn = 48;
+
+module rounded_rect(w, d, r, h) {
+    r_s = min(r, min(w/2 - 0.1, d/2 - 0.1));
+    hull() for (x=[-w/2+r_s, w/2-r_s]) for (y=[-d/2+r_s, d/2-r_s])
+        translate([x, y, 0]) cylinder(r=r_s, h=h);
+}
+
+module lid() {
+    plate_h = 1.6;
+    peg_h = 3.2;
+    in_w = Width - 2*Thickness - 2*Lid_Clearance;
+    in_d = Depth - 2*Thickness - 2*Lid_Clearance;
+    in_r = max(1.5, Fillet - Thickness - Lid_Clearance);
+    peg_r = max(2.4, min(4.8, in_r, min(in_w, in_d) * 0.16));
+    ch_h = min(0.45, peg_h * 0.2);
+
+    union() {
+        rounded_rect(Width, Depth, Fillet, plate_h);
+        for (sx=[-1, 1]) for (sy=[-1, 1]) {
+            translate([sx*(in_w/2 - peg_r), sy*(in_d/2 - peg_r), plate_h]) {
+                cylinder(r=peg_r, h=peg_h - ch_h);
+                translate([0, 0, peg_h - ch_h])
+                    cylinder(r1=peg_r, r2=max(1.8, peg_r - ch_h), h=ch_h);
+            }
+        }
+    }
+}
+lid();`;
+            }
+
+            return `// Script OpenSCAD generado por Caja3D (Manifold & Chaflán 0.6mm a 45°)
+Width = ${state.width};
+Depth = ${state.depth};
+Height = ${state.height};
+Thickness = ${state.thickness};
+Fillet = ${state.fillet};
+Partition_Height = ${state.partHeight};
+Stackable = ${state.stackable};
+$fn = 48;
+
+module rounded_rect(w, d, r, h) {
+    r_s = min(r, min(w/2 - 0.1, d/2 - 0.1));
+    hull() for (x=[-w/2+r_s, w/2-r_s]) for (y=[-d/2+r_s, d/2-r_s])
+        translate([x, y, 0]) cylinder(r=r_s, h=h);
+}
+
+module caja3d() {
+    cl = 0.25;
+    ef = 0.6;
+    difference() {
+        union() {
+            if (Stackable) {
+                lip_h = Thickness * 1.4;
+                slope_h = Thickness + cl;
+                hull() {
+                    rounded_rect(Width - 2*Thickness - 2*cl - 2*ef, Depth - 2*Thickness - 2*cl - 2*ef, max(0.5, Fillet - Thickness - cl - ef), 0.01);
+                    translate([0, 0, ef])
+                        rounded_rect(Width - 2*Thickness - 2*cl, Depth - 2*Thickness - 2*cl, max(0.5, Fillet - Thickness - cl), 0.01);
+                }
+                translate([0, 0, ef])
+                    rounded_rect(Width - 2*Thickness - 2*cl, Depth - 2*Thickness - 2*cl, max(0.5, Fillet - Thickness - cl), lip_h - ef);
+                hull() {
+                    translate([0, 0, lip_h])
+                        rounded_rect(Width - 2*Thickness - 2*cl, Depth - 2*Thickness - 2*cl, max(0.5, Fillet - Thickness - cl), 0.01);
+                    translate([0, 0, lip_h + slope_h])
+                        rounded_rect(Width, Depth, Fillet, 0.01);
+                }
+                translate([0, 0, lip_h + slope_h])
+                    rounded_rect(Width, Depth, Fillet, Height - lip_h - slope_h);
+            } else {
+                hull() {
+                    rounded_rect(Width - 2*ef, Depth - 2*ef, max(0.5, Fillet - ef), 0.01);
+                    translate([0, 0, ef]) rounded_rect(Width, Depth, Fillet, 0.01);
+                }
+                translate([0, 0, ef])
+                    rounded_rect(Width, Depth, Fillet, Height - ef);
+            }
+        }
+        // Vaciado interior
+        if (Stackable) {
+            lip_h = Thickness * 1.4;
+            slope_h = Thickness + cl;
+            translate([0, 0, Thickness])
+                rounded_rect(Width - 4*Thickness - 2*cl, Depth - 4*Thickness - 2*cl, max(0.3, Fillet - 2*Thickness - cl), lip_h + 0.1);
+            hull() {
+                translate([0, 0, Thickness + lip_h])
+                    rounded_rect(Width - 4*Thickness - 2*cl, Depth - 4*Thickness - 2*cl, max(0.3, Fillet - 2*Thickness - cl), 0.01);
+                translate([0, 0, Thickness + lip_h + slope_h])
+                    rounded_rect(Width - 2*Thickness, Depth - 2*Thickness, max(0.5, Fillet - Thickness), 0.01);
+            }
+            translate([0, 0, Thickness + lip_h + slope_h])
+                rounded_rect(Width - 2*Thickness, Depth - 2*Thickness, max(0.5, Fillet - Thickness), Height);
+        } else {
+            translate([0, 0, Thickness])
+                rounded_rect(Width - 2*Thickness, Depth - 2*Thickness, max(0.5, Fillet - Thickness), Height);
+        }
+    }
+
+    // Separadores
+    intersection() {
+        translate([0, 0, Thickness])
+            rounded_rect(Width - 2*Thickness, Depth - 2*Thickness, max(0.5, Fillet - Thickness), Partition_Height);
+        union() {
+            base_z = Thickness;
+            part_h = Partition_Height;
+${partLines || '            // Sin separadores'}
+        }
+    }
+}
+caja3d();`;
+        }
+
+        function openScadModal() {
+            document.getElementById('scad-code-output').textContent = generateOpenSCADCode();
+            document.getElementById('scad-modal').classList.remove('hidden');
+        }
+        function closeScadModal() {
+            document.getElementById('scad-modal').classList.add('hidden');
+        }
+        function copyScadCode() {
+            const text = document.getElementById('scad-code-output').textContent;
+            const ta = document.createElement('textarea');
+            ta.value = text;
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand('copy');
+            document.body.removeChild(ta);
+            const fb = document.getElementById('copy-feedback');
+            fb.style.opacity = '1';
+            setTimeout(() => fb.style.opacity = '0', 2200);
+        }
+
+        // ============================================================================
+        // INTERACCIÓN UI Y CONTROLES
+        // ============================================================================
+        function setModelType(type) {
+            state.modelType = type;
+
+            ['box', 'divider', 'lid'].forEach(t => {
+                const btn = document.getElementById(`model-${t}`);
+                if (t === type) {
+                    btn.className = 'flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-semibold transition-all bg-white text-sky-700 shadow-sm';
+                } else {
+                    btn.className = 'flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-semibold transition-all text-slate-600 hover:text-slate-900';
+                }
+            });
+
+            const titleCroquis = document.getElementById('title-croquis-mode');
+            const lblW = document.getElementById('label-width-txt');
+            const lblD = document.getElementById('label-depth-txt');
+            const lblH = document.getElementById('label-height-txt');
+            const inpH = document.getElementById('inp-height');
+            const rowPartH = document.getElementById('row-partition-height');
+            const secLid = document.getElementById('section-lid-params');
+            const secDiv = document.getElementById('section-divider-params');
+            const secStack = document.getElementById('section-stack-box');
+            const secSnap = document.getElementById('section-snapfit');
+            const secPatterns = document.getElementById('section-patterns');
+            const secLabel = document.getElementById('section-label-tab');
+            const btnGrid = document.getElementById('floating-edit-grid-btn');
+            const tabGrid = document.getElementById('tab-grid');
+
+            if (type === 'box') {
+                titleCroquis.textContent = 'Croquis de Caja (mm)';
+                lblW.textContent = 'ANCHO EXT (W)';
+                lblD.textContent = 'FONDO EXT (D)';
+                lblH.textContent = 'ALTO EXT (H)';
+                inpH.disabled = false;
+                rowPartH.classList.remove('hidden');
+                secLid.classList.add('hidden');
+                secDiv.classList.add('hidden');
+                secStack.classList.remove('hidden');
+                secSnap.classList.remove('hidden');
+                secPatterns.classList.remove('hidden');
+                secLabel.classList.remove('hidden');
+                btnGrid.classList.remove('hidden');
+                tabGrid.classList.remove('hidden');
+                document.getElementById('lbl-chk-wall').classList.remove('opacity-40', 'pointer-events-none');
+                document.getElementById('lbl-chk-bottom').classList.remove('opacity-40', 'pointer-events-none');
+            } else if (type === 'divider') {
+                titleCroquis.textContent = 'Recipiente Interior (mm)';
+                lblW.textContent = 'ANCHO INT (W)';
+                lblD.textContent = 'FONDO INT (D)';
+                lblH.textContent = 'SEPARADOR';
+                inpH.disabled = true;
+                rowPartH.classList.remove('hidden');
+                secLid.classList.add('hidden');
+                secDiv.classList.remove('hidden');
+                secStack.classList.add('hidden');
+                secSnap.classList.add('hidden');
+                secPatterns.classList.remove('hidden');
+                secLabel.classList.add('hidden');
+                btnGrid.classList.remove('hidden');
+                tabGrid.classList.remove('hidden');
+                state.partitionPattern = true;
+                document.getElementById('chk-partitionPattern').checked = true;
+                document.getElementById('lbl-chk-wall').classList.add('opacity-40', 'pointer-events-none');
+                document.getElementById('lbl-chk-bottom').classList.add('opacity-40', 'pointer-events-none');
+            } else if (type === 'lid') {
+                titleCroquis.textContent = 'Medidas de Caja para Tapa';
+                lblW.textContent = 'ANCHO CAJA';
+                lblD.textContent = 'FONDO CAJA';
+                lblH.textContent = 'TAPA';
+                inpH.disabled = true;
+                rowPartH.classList.add('hidden');
+                secLid.classList.remove('hidden');
+                secDiv.classList.add('hidden');
+                secStack.classList.add('hidden');
+                secSnap.classList.remove('hidden');
+                secPatterns.classList.add('hidden');
+                secLabel.classList.add('hidden');
+                btnGrid.classList.add('hidden');
+                tabGrid.classList.add('hidden');
+                if (state.mode === 'grid') setMode('size');
+            }
+
+            syncPartitionHeightLimit();
+            if (state.mode === 'grid') renderGridSVG();
+            rebuildModel();
+        }
+
+        function updateParam(key, value) {
+            if (['width', 'depth', 'height', 'thickness', 'fillet', 'partHeight', 'holeSize', 'holeSpacing', 'holeChamfer', 'lidClearance'].includes(key)) {
+                state[key] = parseFloat(value);
+            } else {
+                state[key] = value;
+            }
+
+            if (key === 'width') document.getElementById('inp-width').value = state.width;
+            if (key === 'depth') document.getElementById('inp-depth').value = state.depth;
+            if (key === 'height') {
+                document.getElementById('inp-height').value = state.height;
+                syncPartitionHeightLimit();
+            }
+            if (key === 'thickness') {
+                document.getElementById('lbl-thickness').textContent = state.thickness.toFixed(1);
+                syncPartitionHeightLimit();
+            }
+            if (key === 'fillet') document.getElementById('lbl-fillet').textContent = state.fillet.toFixed(1);
+            if (key === 'partHeight') {
+                document.getElementById('lbl-partHeight').textContent = state.partHeight;
+                if (state.modelType === 'divider') {
+                    document.getElementById('inp-height').value = state.partHeight;
+                }
+            }
+            if (key === 'holeSize') document.getElementById('lbl-holeSize').textContent = state.holeSize.toFixed(1);
+            if (key === 'holeSpacing') document.getElementById('lbl-holeSpacing').textContent = state.holeSpacing.toFixed(1);
+            if (key === 'holeChamfer') document.getElementById('lbl-holeChamfer').textContent = state.holeChamfer.toFixed(1);
+            if (key === 'lidClearance') document.getElementById('lbl-lidClearance').textContent = state.lidClearance.toFixed(2);
+
+            if (key === 'stackable') {
+                const btnS = document.getElementById('btn-stackable');
+                const btnU = document.getElementById('btn-unstackable');
+                if (state.stackable) {
+                    btnS.className = 'py-2 px-3 rounded-lg text-xs font-semibold flex flex-col items-center gap-1 transition bg-white text-sky-700 shadow-sm';
+                    btnU.className = 'py-2 px-3 rounded-lg text-xs font-semibold flex flex-col items-center gap-1 transition text-slate-500';
+                } else {
+                    btnU.className = 'py-2 px-3 rounded-lg text-xs font-semibold flex flex-col items-center gap-1 transition bg-white text-sky-700 shadow-sm';
+                    btnS.className = 'py-2 px-3 rounded-lg text-xs font-semibold flex flex-col items-center gap-1 transition text-slate-500';
+                }
+                syncPartitionHeightLimit();
+            }
+
+            if (key === 'lidStackable') {
+                const btnF = document.getElementById('btn-lid-flat');
+                const btnS = document.getElementById('btn-lid-stackable');
+                if (state.lidStackable) {
+                    btnS.className = 'py-2 px-2.5 rounded-lg text-xs font-semibold flex flex-col items-center gap-1 transition bg-white text-sky-700 shadow-sm border border-sky-200';
+                    btnF.className = 'py-2 px-2.5 rounded-lg text-xs font-semibold flex flex-col items-center gap-1 transition text-slate-600 bg-slate-100 hover:bg-white';
+                } else {
+                    btnF.className = 'py-2 px-2.5 rounded-lg text-xs font-semibold flex flex-col items-center gap-1 transition bg-white text-sky-700 shadow-sm border border-sky-200';
+                    btnS.className = 'py-2 px-2.5 rounded-lg text-xs font-semibold flex flex-col items-center gap-1 transition text-slate-600 bg-slate-100 hover:bg-white';
+                }
+            }
+
+            if (key === 'labelTab') {
+                document.getElementById('labelSideControls').classList.toggle('hidden', !state.labelTab);
+            }
+
+            if (key === 'labelSide') {
+                const btnL = document.getElementById('btn-label-long');
+                const btnS = document.getElementById('btn-label-short');
+                if (state.labelSide === 'long') {
+                    btnL.className = 'py-1 px-2 rounded-md text-[11px] font-semibold bg-white text-sky-700 shadow-sm';
+                    btnS.className = 'py-1 px-2 rounded-md text-[11px] font-semibold text-slate-600 hover:text-slate-900';
+                } else {
+                    btnS.className = 'py-1 px-2 rounded-md text-[11px] font-semibold bg-white text-sky-700 shadow-sm';
+                    btnL.className = 'py-1 px-2 rounded-md text-[11px] font-semibold text-slate-600 hover:text-slate-900';
+                }
+            }
+
+            if (state.mode === 'grid') renderGridSVG();
+            rebuildModel();
+        }
+
+        function stepDimension(dim, delta) {
+            if (dim === 'height' && state.modelType === 'divider') {
+                const nextPartH = Math.max(5, Math.min(300, state.partHeight + delta));
+                document.getElementById('inp-partHeight').value = nextPartH;
+                updateParam('partHeight', nextPartH);
+                return;
+            }
+            if (dim === 'height' && state.modelType === 'lid') return;
+
+            const minVal = dim === 'height' ? 10 : 20;
+            const nextVal = Math.max(minVal, Math.min(400, state[dim] + delta));
+            updateParam(dim, nextVal);
+        }
+
+        function setMode(mode) {
+            if (mode === 'grid' && state.modelType === 'lid') return;
+            state.mode = mode;
+            const paramsPanel = document.getElementById('sidebar-params-panel');
+            const gridPanel = document.getElementById('grid-editor-overlay');
+            const floatingBtn = document.getElementById('floating-edit-grid-btn');
+            const tabSize = document.getElementById('tab-size');
+            const tabGrid = document.getElementById('tab-grid');
+
+            if (mode === 'grid') {
+                paramsPanel.classList.add('hidden');
+                gridPanel.classList.remove('hidden');
+                gridPanel.classList.add('flex');
+                floatingBtn.classList.add('hidden');
+                tabGrid.className = 'px-2.5 py-1 rounded-lg text-xs font-semibold bg-white text-sky-700 shadow-sm transition';
+                tabSize.className = 'px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition';
+                renderGridSVG();
+            } else {
+                gridPanel.classList.add('hidden');
+                gridPanel.classList.remove('flex');
+                paramsPanel.classList.remove('hidden');
+                if (state.modelType !== 'lid') floatingBtn.classList.remove('hidden');
+                tabSize.className = 'px-2.5 py-1 rounded-lg text-xs font-semibold bg-white text-sky-700 shadow-sm transition';
+                tabGrid.className = 'px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition';
+            }
+        }
+
+        function setCameraView(view) {
+            const dist = Math.max(state.width, state.depth, state.height) * 2.0;
+            if (view === 'iso') camera.position.set(dist * 0.75, dist * 0.65, dist * 0.85);
+            if (view === 'top') camera.position.set(0, dist * 1.35, 0.01);
+            if (view === 'bottom') camera.position.set(0, -dist * 1.35, 0.01);
+            controls.target.set(0, state.height / 2, 0);
+            controls.update();
+        }
+
+        function resetDefaults() {
+            state.width = 120;
+            state.depth = 80;
+            state.height = 40;
+            state.thickness = 2.0;
+            state.fillet = 4.0;
+            state.partHeight = 33;
+            state.stackable = true;
+            state.wallPattern = true;
+            state.bottomPattern = true;
+            state.partitionPattern = (state.modelType === 'divider');
+            state.patternType = 'hex';
+            state.holeSize = 7.0;
+            state.holeSpacing = 2.5;
+            state.holeChamfer = 0.4;
+            state.lidStackable = false;
+            state.lidClearance = 0.12;
+            state.snapFit = true;
+            state.dividerBottomRim = true;
+
+            document.getElementById('inp-width').value = 120;
+            document.getElementById('inp-depth').value = 80;
+            document.getElementById('inp-height').value = 40;
+            document.getElementById('inp-thickness').value = 2.0;
+            document.getElementById('inp-fillet').value = 4.0;
+            document.getElementById('inp-partHeight').value = 33;
+            document.getElementById('inp-holeSize').value = 7.0;
+            document.getElementById('inp-holeSpacing').value = 2.5;
+            document.getElementById('inp-holeChamfer').value = 0.4;
+            document.getElementById('inp-lidClearance').value = 0.12;
+            document.getElementById('sel-patternType').value = 'hex';
+            document.getElementById('chk-wallPattern').checked = true;
+            document.getElementById('chk-bottomPattern').checked = true;
+            document.getElementById('chk-partitionPattern').checked = (state.modelType === 'divider');
+            document.getElementById('chk-dividerBottomRim').checked = true;
+            document.getElementById('chk-snapFit').checked = true;
+            document.getElementById('lbl-thickness').textContent = '2.0';
+            document.getElementById('lbl-fillet').textContent = '4.0';
+            document.getElementById('lbl-partHeight').textContent = '33';
+            document.getElementById('lbl-holeSize').textContent = '7.0';
+            document.getElementById('lbl-holeSpacing').textContent = '2.5';
+            document.getElementById('lbl-holeChamfer').textContent = '0.4';
+            document.getElementById('lbl-lidClearance').textContent = '0.12';
+
+            syncPartitionHeightLimit();
+            updateParam('stackable', true);
+            updateParam('lidStackable', false);
+            applyPresetBento();
+        }
+
+        window.addEventListener('resize', () => {
+            camera.aspect = container.clientWidth / container.clientHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(container.clientWidth, container.clientHeight);
+        });
+
+        function animate() {
+            requestAnimationFrame(animate);
+            controls.update();
+            renderer.render(scene, camera);
+        }
+
+        window.onload = function () {
+            syncPartitionHeightLimit();
+            rebuildModel();
+            animate();
+        };
+    </script>
+</body>
+</html>

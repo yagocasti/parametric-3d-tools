@@ -1,0 +1,1316 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LithoHybrid 3D Studio — Generador Cilíndrico / Arco + Lámina Color</title>
+  <!-- Tailwind CSS y Three.js r128 desde CDNs estables -->
+  <script src="vendor/tailwind.js"></script>
+  <script src="vendor/three.min.js"></script>
+  <script src="vendor/OrbitControls.js"></script>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --border: #334155;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-hover: #0284c7;
+      --warm: #f59e0b;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: system-ui, system-ui, -apple-system, sans-serif;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      display: flex;
+      flex-direction: column;
+      min-height: 100vh;
+    }
+
+    @media (min-width: 900px) {
+      body {
+        flex-direction: row;
+        height: 100vh;
+        overflow: hidden;
+      }
+    }
+
+    aside {
+      width: 100%;
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      z-index: 20;
+    }
+
+    @media (min-width: 900px) {
+      aside {
+        width: 370px;
+        min-width: 370px;
+        height: 100vh;
+        overflow-y: auto;
+        border-bottom: none;
+        border-right: 1px solid var(--border);
+      }
+    }
+
+    aside::-webkit-scrollbar {
+      width: 6px;
+    }
+    aside::-webkit-scrollbar-track {
+      background: #0f172a;
+    }
+    aside::-webkit-scrollbar-thumb {
+      background: #334155;
+      border-radius: 3px;
+    }
+
+    h1 {
+      font-size: 1.18rem;
+      font-weight: 700;
+      color: var(--accent);
+      letter-spacing: 0.3px;
+    }
+
+    .subtitle {
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .card {
+      background: rgba(15, 23, 42, 0.6);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .card-title {
+      font-size: 0.76rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      color: var(--muted);
+      letter-spacing: 0.65px;
+    }
+
+    .control-row {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .control-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.81rem;
+      color: #e2e8f0;
+    }
+
+    .control-val {
+      color: var(--accent);
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent);
+      cursor: pointer;
+      height: 5px;
+      border-radius: 4px;
+    }
+
+    input[type="file"] {
+      font-size: 0.79rem;
+      color: var(--muted);
+      background: #0b1120;
+      border: 1px dashed var(--border);
+      border-radius: 8px;
+      padding: 8px;
+      cursor: pointer;
+      width: 100%;
+    }
+
+    input[type="file"]::file-selector-button {
+      background: #334155;
+      color: var(--text);
+      border: none;
+      border-radius: 5px;
+      padding: 5px 10px;
+      margin-right: 10px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+
+    input[type="file"]::file-selector-button:hover {
+      background: var(--accent);
+      color: #0f172a;
+    }
+
+    input[type="number"] {
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 6px 8px;
+      font-size: 0.84rem;
+      width: 100%;
+      font-variant-numeric: tabular-nums;
+      transition: border-color 0.15s;
+    }
+
+    input[type="number"]:focus {
+      outline: none;
+      border-color: var(--accent);
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .btn {
+      border: none;
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-weight: 600;
+      font-size: 0.84rem;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      text-align: center;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    .btn:active {
+      transform: scale(0.98);
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #0f172a;
+    }
+    .btn-primary:hover {
+      background: var(--accent-hover);
+      color: #ffffff;
+    }
+
+    .btn-warm {
+      background: var(--warm);
+      color: #0f172a;
+    }
+    .btn-warm:hover {
+      filter: brightness(1.08);
+    }
+
+    .btn-outline {
+      background: rgba(15, 23, 42, 0.7);
+      border: 1px solid var(--border);
+      color: var(--text);
+    }
+    .btn-outline:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    .metrics {
+      font-size: 0.78rem;
+      color: var(--muted);
+      background: #0b1120;
+      padding: 10px 12px;
+      border-radius: 8px;
+      line-height: 1.55;
+      border: 1px solid var(--border);
+    }
+
+    .metrics strong {
+      color: var(--text);
+      font-variant-numeric: tabular-nums;
+    }
+
+    main {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      min-height: 520px;
+    }
+
+    #viewport-3d {
+      flex: 1;
+      width: 100%;
+      min-height: 380px;
+      position: relative;
+      background: #0b1120;
+    }
+
+    .hud-overlay {
+      position: absolute;
+      top: 14px;
+      right: 14px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      z-index: 10;
+    }
+
+    .hud-select {
+      background: rgba(15, 23, 42, 0.88);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 9px 10px;
+      font-size: 0.81rem;
+      font-weight: 500;
+      cursor: pointer;
+      outline: none;
+    }
+
+    .hud-select:hover, .hud-select:focus {
+      border-color: var(--accent);
+    }
+
+    .hud-badge {
+      position: absolute;
+      bottom: 12px;
+      left: 14px;
+      font-size: 0.74rem;
+      color: var(--muted);
+      background: rgba(15, 23, 42, 0.75);
+      border: 1px solid var(--border);
+      padding: 4px 10px;
+      border-radius: 6px;
+      pointer-events: none;
+    }
+
+    .preview-strip {
+      min-height: 124px;
+      background: #0b1120;
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      padding: 10px 16px;
+      gap: 14px;
+    }
+
+    .canvas-box {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .canvas-label {
+      font-size: 0.68rem;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+    }
+
+    .preview-strip canvas {
+      height: 82px;
+      max-width: 240px;
+      object-fit: contain;
+      border: 2px solid var(--border);
+      border-radius: 6px;
+      background: #020617;
+    }
+
+    .strip-info {
+      flex: 1;
+      min-width: 220px;
+      font-size: 0.79rem;
+      color: var(--muted);
+      line-height: 1.45;
+    }
+
+    .strip-info strong {
+      color: var(--text);
+    }
+
+    #toastBanner {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      background: #1e293b;
+      color: #f8fafc;
+      border: 1px solid var(--accent);
+      padding: 10px 16px;
+      border-radius: 8px;
+      font-size: 0.82rem;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5);
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(10px);
+      transition: all 0.25s ease;
+      z-index: 50;
+    }
+
+    #toastBanner.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  </style>
+</head>
+<body>
+
+  <!-- PANEL LATERAL DE PARÁMETROS -->
+  <aside>
+    <div>
+      <h1>LithoPure 3D Studio</h1>
+      <p class="subtitle">Generador paramétrico de litofanía 3D pura (STL Manifold)</p>
+    </div>
+
+    <!-- Sección 1: Fotografía y procesamiento óptico -->
+    <div class="card">
+      <span class="card-title">1. Fotografía y Encuadre</span>
+      <input type="file" id="imgInput" accept="image/*" />
+      <div class="control-row">
+        <div class="control-header">
+          <span>Encuadre Horizontal (X)</span>
+          <span class="control-val" id="valPanX">0%</span>
+        </div>
+        <input type="range" id="panX" min="-100" max="100" step="1" value="0" />
+      </div>
+      <div class="control-row">
+        <div class="control-header">
+          <span>Encuadre Vertical (Y)</span>
+          <span class="control-val" id="valPanY">0%</span>
+        </div>
+        <input type="range" id="panY" min="-100" max="100" step="1" value="0" />
+      </div>
+      <div class="control-row">
+        <div class="control-header">
+          <span>Zoom / Escala foto</span>
+          <span class="control-val" id="valZoom">100%</span>
+        </div>
+        <input type="range" id="imgZoom" min="50" max="220" step="2" value="100" />
+      </div>
+      <div class="control-row">
+        <div class="control-header">
+          <span>Contraste relieve</span>
+          <span class="control-val" id="valContrast">+20%</span>
+        </div>
+        <input type="range" id="contrast" min="-40" max="70" step="1" value="20" />
+      </div>
+      <div class="control-row">
+        <div class="control-header">
+          <span>Curva Gamma (detalle sombras)</span>
+          <span class="control-val" id="valGamma">1.15</span>
+        </div>
+        <input type="range" id="gamma" min="0.6" max="1.8" step="0.05" value="1.15" />
+      </div>
+      <div class="control-row">
+        <div class="control-header">
+          <span>Suavizado anti-ruido (px)</span>
+          <span class="control-val" id="valBlur">1.0</span>
+        </div>
+        <input type="range" id="blur" min="0" max="3" step="0.5" value="1.0" />
+      </div>
+      <div class="control-row">
+        <div class="control-header">
+          <span>Difuminado espejo unión (%)</span>
+          <span class="control-val" id="valSeam">8%</span>
+        </div>
+        <input type="range" id="seamBlend" min="0" max="25" step="1" value="8" />
+      </div>
+    </div>
+
+    <!-- Sección 2: Geometría independiente -->
+    <div class="card">
+      <span class="card-title">2. Geometría (Apoyo Exterior en Vela)</span>
+      <div class="grid-2">
+        <div class="control-row">
+          <span class="control-header">Ángulo arco (°)</span>
+          <input type="number" id="arcAngle" min="30" max="360" step="5" value="360" />
+        </div>
+        <div class="control-row">
+          <span class="control-header" title="Diámetro exterior del anillo de apoyo sobre la vela">Diámetro ext. (mm)</span>
+          <input type="number" id="outerDiam" min="25" max="200" step="0.5" value="37.0" />
+        </div>
+      </div>
+      <div class="grid-2">
+        <div class="control-row">
+          <span class="control-header">Altura imagen (mm)</span>
+          <input type="number" id="height" min="20" max="220" step="1" value="60" />
+        </div>
+        <div class="control-row">
+          <span class="control-header">Marco bordes (mm)</span>
+          <input type="number" id="border" min="0" max="10" step="0.5" value="2.0" />
+        </div>
+      </div>
+      <div class="grid-2">
+        <div class="control-row">
+          <span class="control-header" title="Altura del cuerpo de la vela en la vista 3D">Elevación vela (mm)</span>
+          <input type="number" id="baseOffsetY" min="0" max="60" step="0.5" value="17" />
+        </div>
+        <div class="control-row">
+          <span class="control-header" title="Altura del aro inferior reforzado para pegar con Loctite">Alto aro base (mm)</span>
+          <input type="number" id="skirtHeight" min="0" max="12" step="0.5" value="2.2" />
+        </div>
+      </div>
+      <div class="grid-2">
+        <div class="control-row">
+          <span class="control-header" title="Espesor radial de la base inferior para pegar y mejorar adherencia en cama">Ancho aro base (mm)</span>
+          <input type="number" id="baseFlangeThick" min="1.5" max="6.0" step="0.2" value="3.4" />
+        </div>
+        <div class="control-row">
+          <span class="control-header" title="Tapa superior independiente con labio de encaje para rebotar luz">Tapa superior</span>
+          <select id="topCapMode" style="background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 6px 8px; font-size: 0.84rem;">
+            <option value="separate" selected>Sí (pieza aparte)</option>
+            <option value="none">Sin tapa (abierto)</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <!-- Sección 3: Calibración PLA + Vela LED -->
+    <div class="card">
+      <span class="card-title">3. Espesores PLA y Filamento</span>
+      <div class="control-row">
+        <span class="control-header">Simular color de filamento PLA</span>
+        <select id="filamentPreset" style="background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 6px 8px; font-size: 0.84rem;">
+          <option value="white" selected>PLA Matte Blanco (máxima nitidez)</option>
+          <option value="ivory">PLA Blanco Cálido / Marfil (tono sepia)</option>
+          <option value="amber">PLA Ámbar / Miel translúcido</option>
+          <option value="ice">PLA Azul Hielo / Pastel claro</option>
+        </select>
+      </div>
+      <div class="grid-2">
+        <div class="control-row">
+          <span class="control-header">Mín. claro (mm)</span>
+          <input type="number" id="minThick" min="0.4" max="1.2" step="0.05" value="0.55" />
+        </div>
+        <div class="control-row">
+          <span class="control-header">Máx. oscuro (mm)</span>
+          <input type="number" id="maxThick" min="1.0" max="3.5" step="0.1" value="1.8" />
+        </div>
+      </div>
+      <div class="control-row">
+        <div class="control-header">
+          <span>Resolución malla (mm/px)</span>
+          <span class="control-val" id="valRes">0.20 mm</span>
+        </div>
+        <input type="range" id="meshRes" min="0.12" max="0.50" step="0.01" value="0.20" />
+      </div>
+    </div>
+
+    <!-- Métricas calculadas en vivo -->
+    <div class="metrics" id="metricsBox">
+      Dimensiones exteriores: <strong>—</strong><br />
+      Triángulos malla STL: <strong>—</strong>
+    </div>
+
+    <!-- Botones de acción -->
+    <button class="btn btn-primary" id="btnGenerate">Actualizar Modelo 3D</button>
+    <div class="grid-2">
+      <button class="btn btn-warm" id="btnExportSTL">1. Cilindro .STL</button>
+      <button class="btn btn-outline" id="btnExportCapSTL">2. Tapa Reflectora .STL</button>
+    </div>
+    <button class="btn btn-outline" id="btnExportRingSTL">3. Anillo Zócalo Base .STL</button>
+  </aside>
+
+  <!-- ÁREA PRINCIPAL: VISOR 3D + MAPA DE RELIEVE -->
+  <main>
+    <div id="viewport-3d">
+      <div class="hud-overlay">
+        <select id="lightPreset" class="hud-select" title="Simular potencia de fuente de luz">
+          <option value="cr2032">🕯️ Vela CR2032 estándar (~5 lm)</option>
+          <option value="led5mm" selected>🔦 LED 5mm alto brillo (~20 lm)</option>
+          <option value="cob">☀️ Base LED USB / COB cálido (~60 lm)</option>
+        </select>
+        <button class="btn btn-outline" id="btnToggleCandle">💡 Luz: ON</button>
+      </div>
+      <div class="hud-badge">
+        Arrastrar: Rotar · Rueda: Zoom · Clic derecho: Desplazar
+      </div>
+    </div>
+
+    <div class="preview-strip">
+      <div class="canvas-box">
+        <span class="canvas-label">Mapa de profundidad (Negro = grueso · Blanco = fino)</span>
+        <canvas id="canvasHeightMap"></canvas>
+      </div>
+      <div class="strip-info" id="paperInstructions">
+        <strong>Litofanía pura sin papel:</strong> El relieve del plástico modula directamente la luz de la vela. Para velas CR2032 de poca potencia, mantén el espesor mínimo en <strong>0.50–0.60 mm</strong> y el máximo entre <strong>1.6–1.8 mm</strong>.
+      </div>
+    </div>
+  </main>
+
+  <div id="toastBanner"></div>
+
+  <script>
+    /**
+     * ============================================================================
+     * LITHOPURE 3D STUDIO — GENERADOR PARAMÉTRICO MANIFOLD DE LITOFANÍAS 3D
+     * ============================================================================
+     */
+    const state = {
+      sourceImage: null,
+      candleOn: true,
+      lightMode: 'led5mm',
+      filamentMode: 'white',
+      lastMeshData: null
+    };
+
+    const FILAMENT_PRESETS = {
+      white: { base: [0.89, 0.90, 0.92], glow: [1.00, 0.86, 0.62] },
+      ivory: { base: [0.92, 0.88, 0.80], glow: [1.00, 0.78, 0.46] },
+      amber: { base: [0.90, 0.68, 0.35], glow: [1.00, 0.60, 0.18] },
+      ice:   { base: [0.80, 0.89, 0.95], glow: [0.72, 0.90, 1.00] }
+    };
+
+    function showToast(msg) {
+      const banner = document.getElementById('toastBanner');
+      if (!banner) return;
+      banner.textContent = msg;
+      banner.classList.add('show');
+      clearTimeout(banner._timer);
+      banner._timer = setTimeout(() => banner.classList.remove('show'), 3200);
+    }
+
+    // ============================================================================
+    // 1. INICIALIZACIÓN DE ESCENA THREE.JS + VELA LED DE REFERENCIA
+    // ============================================================================
+    const container = document.getElementById('viewport-3d');
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x0b1120);
+
+    const camera = new THREE.PerspectiveCamera(42, 1, 0.5, 2000);
+    camera.position.set(0, 62, 128);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    container.appendChild(renderer.domElement);
+
+    const controls = new THREE.OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.07;
+
+    const ambientLight = new THREE.AmbientLight(0xffffff, 0.45);
+    scene.add(ambientLight);
+
+    const dirLight = new THREE.DirectionalLight(0xe2e8f0, 0.7);
+    dirLight.position.set(70, 120, 90);
+    scene.add(dirLight);
+
+    const candleLight = new THREE.PointLight(0xffb74d, 2.2, 220, 1.4);
+    candleLight.position.set(0, 26, 0);
+    scene.add(candleLight);
+
+    const gridHelper = new THREE.GridHelper(160, 16, 0x334155, 0x1e293b);
+    scene.add(gridHelper);
+
+    const candleGroup = new THREE.Group();
+    const candleBody = new THREE.Mesh(
+      new THREE.CylinderGeometry(18.5, 18.5, 17, 48),
+      new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.45 })
+    );
+    candleBody.position.y = 8.5;
+
+    const candleFlame = new THREE.Mesh(
+      new THREE.ConeGeometry(2.8, 9, 20),
+      new THREE.MeshBasicMaterial({ color: 0xffcc33 })
+    );
+    candleFlame.position.y = 21.5;
+
+    candleGroup.add(candleBody, candleFlame);
+    scene.add(candleGroup);
+
+    let lithoMesh = null;
+    let topCapPreviewMesh = null;
+    let baseRingPreviewMesh = null;
+
+    function handleResize() {
+      const w = container.clientWidth || 600;
+      const h = container.clientHeight || 420;
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h);
+    }
+    window.addEventListener('resize', handleResize);
+    handleResize();
+
+    function animate() {
+      requestAnimationFrame(animate);
+      controls.update();
+      renderer.render(scene, camera);
+    }
+    animate();
+
+    // ============================================================================
+    // 2. LECTURA DE PARÁMETROS Y CÁLCULO DE DIMENSIONES FÍSICAS
+    // ============================================================================
+    function getParams() {
+      return {
+        arcAngleDeg: Math.min(360, Math.max(30, parseFloat(document.getElementById('arcAngle').value) || 360)),
+        outerDiam: Math.min(200, Math.max(25, parseFloat(document.getElementById('outerDiam').value) || 37.0)),
+        height: Math.min(220, Math.max(20, parseFloat(document.getElementById('height').value) || 60)),
+        border: Math.min(10, Math.max(0, parseFloat(document.getElementById('border').value) || 2.0)),
+        baseOffsetY: Math.min(60, Math.max(0, parseFloat(document.getElementById('baseOffsetY').value) || 17)),
+        skirtHeight: Math.min(12, Math.max(0, parseFloat(document.getElementById('skirtHeight').value) || 2.2)),
+        baseFlangeThick: Math.min(6.0, Math.max(1.5, parseFloat(document.getElementById('baseFlangeThick').value) || 3.4)),
+        topCapMode: document.getElementById('topCapMode') ? document.getElementById('topCapMode').value : 'separate',
+        minThick: Math.min(1.2, Math.max(0.4, parseFloat(document.getElementById('minThick').value) || 0.55)),
+        maxThick: Math.min(3.5, Math.max(1.0, parseFloat(document.getElementById('maxThick').value) || 1.8)),
+        meshRes: Math.min(0.5, Math.max(0.12, parseFloat(document.getElementById('meshRes').value) || 0.20)),
+        panX: parseFloat(document.getElementById('panX').value) || 0,
+        panY: parseFloat(document.getElementById('panY').value) || 0,
+        imgZoom: (parseFloat(document.getElementById('imgZoom').value) || 100) / 100,
+        contrast: parseFloat(document.getElementById('contrast').value) || 0,
+        gamma: parseFloat(document.getElementById('gamma').value) || 1.0,
+        blur: parseFloat(document.getElementById('blur').value) || 0,
+        seamBlend: parseFloat(document.getElementById('seamBlend').value) || 0
+      };
+    }
+
+    function computeDimensions(p) {
+      const outerRadius = p.outerDiam / 2;
+      const innerRadius = Math.max(8, outerRadius - p.maxThick);
+      const flangeThick = Math.max(p.maxThick, Math.min(p.baseFlangeThick, outerRadius - 6));
+      const flangeInnerRadius = outerRadius - flangeThick;
+      const arcRad = (p.arcAngleDeg * Math.PI) / 180;
+      const innerArcLength = innerRadius * arcRad;
+      const totalPrintHeight = p.height + p.skirtHeight;
+
+      const cols = Math.max(24, Math.round(innerArcLength / p.meshRes));
+      const rows = Math.max(24, Math.round(totalPrintHeight / p.meshRes));
+
+      return {
+        outerRadius,
+        innerRadius,
+        flangeInnerRadius,
+        arcRad,
+        innerArcLength,
+        totalPrintHeight,
+        cols,
+        rows
+      };
+    }
+
+    // ============================================================================
+    // 3. PROCESAMIENTO DE IMAGEN, ENCUADRE X/Y/ZOOM Y FUSIÓN EN ESPEJO
+    // ============================================================================
+    function processImageToThicknessMap(p, dims) {
+      const cHeight = document.getElementById('canvasHeightMap');
+      const skirtRows = Math.round((p.skirtHeight / dims.totalPrintHeight) * dims.rows);
+      const artRows = Math.max(8, dims.rows - skirtRows);
+
+      cHeight.width = dims.cols + 1;
+      cHeight.height = artRows + 1;
+
+      const ctxH = cHeight.getContext('2d', { willReadFrequently: true });
+
+      if (!state.sourceImage) {
+        const grad = ctxH.createLinearGradient(0, 0, cHeight.width, 0);
+        grad.addColorStop(0, '#1e293b');
+        grad.addColorStop(0.25, '#e2e8f0');
+        grad.addColorStop(0.5, '#475569');
+        grad.addColorStop(0.75, '#f8fafc');
+        grad.addColorStop(1, '#1e293b');
+        ctxH.fillStyle = grad;
+        ctxH.fillRect(0, 0, cHeight.width, cHeight.height);
+      } else {
+        const img = state.sourceImage;
+        const targetRatio = dims.innerArcLength / p.height;
+        const imgRatio = img.width / img.height;
+
+        let baseW = img.width;
+        let baseH = img.height;
+        if (imgRatio > targetRatio) {
+          baseW = img.height * targetRatio;
+        } else {
+          baseH = img.width / targetRatio;
+        }
+
+        const sw = baseW / p.imgZoom;
+        const sh = baseH / p.imgZoom;
+
+        const maxShiftX = (img.width - sw) / 2;
+        const maxShiftY = (img.height - sh) / 2;
+        const sx = (img.width - sw) / 2 + (p.panX / 100) * maxShiftX;
+        const sy = (img.height - sh) / 2 + (p.panY / 100) * maxShiftY;
+
+        ctxH.fillStyle = '#ffffff';
+        ctxH.fillRect(0, 0, cHeight.width, cHeight.height);
+        const contrastPct = 100 + p.contrast;
+        ctxH.filter = `grayscale(100%) contrast(${contrastPct}%) blur(${p.blur}px)`;
+        ctxH.drawImage(img, sx, sy, sw, sh, 0, 0, cHeight.width, cHeight.height);
+        ctxH.filter = 'none';
+      }
+
+      // Fusión en espejo en la unión trasera para cilindros de 360°
+      if (p.arcAngleDeg >= 359.99 && p.seamBlend > 0) {
+        const frac = p.seamBlend / 100;
+        const hImg = ctxH.getImageData(0, 0, cHeight.width, cHeight.height);
+        const hd = hImg.data;
+        const hw = cHeight.width;
+        const hh = cHeight.height;
+        const hCopy = new Uint8ClampedArray(hd);
+        const hBlendCols = Math.max(2, Math.round(hw * frac));
+
+        for (let r = 0; r < hh; r++) {
+          for (let d = 0; d < hBlendCols; d++) {
+            const w = 0.5 * (1 - Math.cos((Math.PI * d) / hBlendCols));
+            const alpha = 0.5 * (1 - w);
+
+            const cL = d;
+            const cR = hw - 1 - d;
+            const idxL = (r * hw + cL) * 4;
+            const idxR = (r * hw + cR) * 4;
+
+            for (let ch = 0; ch < 3; ch++) {
+              const vL = hCopy[idxL + ch];
+              const vR = hCopy[idxR + ch];
+              hd[idxL + ch] = Math.round(vL * (1 - alpha) + vR * alpha);
+              hd[idxR + ch] = Math.round(vR * (1 - alpha) + vL * alpha);
+            }
+          }
+        }
+        ctxH.putImageData(hImg, 0, 0);
+      }
+
+      const imgData = ctxH.getImageData(0, 0, cHeight.width, cHeight.height).data;
+      const colsP1 = dims.cols + 1;
+      const rowsP1 = dims.rows + 1;
+      const thicknessMap = new Float32Array(colsP1 * rowsP1);
+
+      for (let r = 0; r < rowsP1; r++) {
+        const yFromBottom = dims.totalPrintHeight * (1 - r / dims.rows);
+        const isSkirt = yFromBottom <= p.skirtHeight;
+        const isTopBorder = yFromBottom >= dims.totalPrintHeight - p.border;
+        const isBottomArtBorder = !isSkirt && (yFromBottom <= p.skirtHeight + p.border);
+
+        const artR = Math.min(artRows, Math.max(0, Math.round((r / Math.max(1, artRows)) * artRows)));
+
+        for (let c = 0; c < colsP1; c++) {
+          const idx = r * colsP1 + c;
+          const xMm = (c / dims.cols) * dims.innerArcLength;
+          const isSideBorder = (p.arcAngleDeg < 360) && ((xMm < p.border) || (xMm > dims.innerArcLength - p.border));
+
+          if (isSkirt || isTopBorder || isBottomArtBorder || isSideBorder) {
+            thicknessMap[idx] = p.maxThick;
+          } else {
+            const rawLum = imgData[(artR * colsP1 + c) * 4] / 255.0;
+            const lum = Math.pow(rawLum, p.gamma);
+            thicknessMap[idx] = p.minThick + (1.0 - lum) * (p.maxThick - p.minThick);
+          }
+        }
+      }
+
+      return thicknessMap;
+    }
+
+    // ============================================================================
+    // 4. GENERACIÓN DE MALLA MANIFOLD CERRADA + SHADER DE TRANSMITANCIA PLA
+    // ============================================================================
+    function buildAndRender() {
+      const p = getParams();
+      const dims = computeDimensions(p);
+      const thickMap = processImageToThicknessMap(p, dims);
+      const isFullCylinder = (p.arcAngleDeg >= 359.99);
+
+      const uSteps = isFullCylinder ? dims.cols : dims.cols + 1;
+      const vSteps = dims.rows + 1;
+      const gridCount = uSteps * vSteps;
+
+      const positions = new Float32Array(gridCount * 2 * 3);
+      const thickAttr = new Float32Array(gridCount * 2);
+      const indices = [];
+
+      const chamferH = 0.8;
+
+      for (let r = 0; r < vSteps; r++) {
+        const y = (r / dims.rows) * dims.totalPrintHeight;
+        const imgRow = dims.rows - r;
+
+        let rIn = dims.innerRadius;
+        if (p.skirtHeight > 0 && y < p.skirtHeight + chamferH) {
+          if (y <= p.skirtHeight) {
+            rIn = dims.flangeInnerRadius;
+          } else {
+            const tChamfer = (y - p.skirtHeight) / chamferH;
+            rIn = dims.flangeInnerRadius + tChamfer * (dims.innerRadius - dims.flangeInnerRadius);
+          }
+        }
+
+        for (let c = 0; c < uSteps; c++) {
+          const uNorm = c / dims.cols;
+          const theta = -Math.PI / 2 - (uNorm - 0.5) * dims.arcRad;
+          const cosT = Math.cos(theta);
+          const sinT = Math.sin(theta);
+
+          const tVal = thickMap[imgRow * (dims.cols + 1) + c];
+          const rOut = dims.innerRadius + tVal;
+
+          const idxIn = r * uSteps + c;
+          positions[idxIn * 3]     = rIn * cosT;
+          positions[idxIn * 3 + 1] = y;
+          positions[idxIn * 3 + 2] = rIn * sinT;
+          thickAttr[idxIn]         = tVal;
+
+          const idxOut = gridCount + idxIn;
+          positions[idxOut * 3]     = rOut * cosT;
+          positions[idxOut * 3 + 1] = y;
+          positions[idxOut * 3 + 2] = rOut * sinT;
+          thickAttr[idxOut]         = tVal;
+        }
+      }
+
+      for (let r = 0; r < dims.rows; r++) {
+        for (let c = 0; c < dims.cols; c++) {
+          const cNext = (c + 1) % uSteps;
+
+          const o00 = gridCount + r * uSteps + c;
+          const o10 = gridCount + r * uSteps + cNext;
+          const o01 = gridCount + (r + 1) * uSteps + c;
+          const o11 = gridCount + (r + 1) * uSteps + cNext;
+          indices.push(o00, o10, o01);
+          indices.push(o10, o11, o01);
+
+          const i00 = r * uSteps + c;
+          const i10 = r * uSteps + cNext;
+          const i01 = (r + 1) * uSteps + c;
+          const i11 = (r + 1) * uSteps + cNext;
+          indices.push(i00, i01, i10);
+          indices.push(i10, i01, i11);
+        }
+      }
+
+      for (let c = 0; c < dims.cols; c++) {
+        const cNext = (c + 1) % uSteps;
+        const ib0 = c, ib1 = cNext;
+        const ob0 = gridCount + c, ob1 = gridCount + cNext;
+        indices.push(ib0, ib1, ob0);
+        indices.push(ib1, ob1, ob0);
+
+        const rTop = dims.rows * uSteps;
+        const it0 = rTop + c, it1 = rTop + cNext;
+        const ot0 = gridCount + rTop + c, ot1 = gridCount + rTop + cNext;
+        indices.push(it0, ot0, it1);
+        indices.push(it1, ot0, ot1);
+      }
+
+      if (!isFullCylinder) {
+        for (let r = 0; r < dims.rows; r++) {
+          const il0 = r * uSteps, il1 = (r + 1) * uSteps;
+          const ol0 = gridCount + il0, ol1 = gridCount + il1;
+          indices.push(il0, ol0, il1);
+          indices.push(il1, ol0, ol1);
+
+          const ir0 = r * uSteps + dims.cols, ir1 = (r + 1) * uSteps + dims.cols;
+          const or0 = gridCount + ir0, or1 = gridCount + ir1;
+          indices.push(ir0, ir1, or0);
+          indices.push(ir1, or1, or0);
+        }
+      }
+
+      state.lastMeshData = { positions, indices };
+
+      if (lithoMesh) {
+        scene.remove(lithoMesh);
+        lithoMesh.geometry.dispose();
+        lithoMesh.material.dispose();
+      }
+      if (topCapPreviewMesh) {
+        scene.remove(topCapPreviewMesh);
+        topCapPreviewMesh.geometry.dispose();
+        topCapPreviewMesh.material.dispose();
+        topCapPreviewMesh = null;
+      }
+      if (baseRingPreviewMesh) {
+        scene.remove(baseRingPreviewMesh);
+        baseRingPreviewMesh.geometry.dispose();
+        baseRingPreviewMesh.material.dispose();
+        baseRingPreviewMesh = null;
+      }
+
+      const geom = new THREE.BufferGeometry();
+      geom.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+      geom.setAttribute('aThickness', new THREE.BufferAttribute(thickAttr, 1));
+      geom.setIndex(indices);
+      geom.computeVertexNormals();
+
+      const fil = FILAMENT_PRESETS[state.filamentMode] || FILAMENT_PRESETS.white;
+
+      const customMat = new THREE.ShaderMaterial({
+        uniforms: {
+          uLightOn: { value: state.candleOn ? 1.0 : 0.0 },
+          uLightPower: { value: getLightPowerValue() },
+          uMinThick: { value: p.minThick },
+          uMaxThick: { value: p.maxThick },
+          uBaseColor: { value: new THREE.Vector3(...fil.base) },
+          uGlowColor: { value: new THREE.Vector3(...fil.glow) }
+        },
+        vertexShader: `
+          attribute float aThickness;
+          varying float vThick;
+          varying vec3 vNormal;
+          void main() {
+            vThick = aThickness;
+            vNormal = normalize(normalMatrix * normal);
+            gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+          }
+        `,
+        fragmentShader: `
+          uniform float uLightOn;
+          uniform float uLightPower;
+          uniform float uMinThick;
+          uniform float uMaxThick;
+          uniform vec3 uBaseColor;
+          uniform vec3 uGlowColor;
+          varying float vThick;
+          varying vec3 vNormal;
+
+          void main() {
+            vec3 n = normalize(vNormal);
+            float keyLight = max(dot(n, normalize(vec3(0.6, 0.8, 0.7))), 0.0);
+            float fillLight = max(dot(n, normalize(vec3(-0.7, -0.3, 0.5))), 0.0);
+            float reliefShade = 0.42 + 0.48 * keyLight + 0.22 * fillLight;
+
+            vec3 offColor = uBaseColor * reliefShade;
+
+            if (uLightOn < 0.5) {
+              gl_FragColor = vec4(offColor, 1.0);
+              return;
+            }
+
+            float normThick = clamp((vThick - uMinThick) / max(0.05, uMaxThick - uMinThick), 0.0, 1.0);
+            float transmittance = pow(1.0 - normThick * 0.90, 1.95) * uLightPower;
+            transmittance = clamp(transmittance, 0.03, 1.35);
+
+            vec3 litColor = uGlowColor * transmittance;
+            vec3 finalCol = mix(offColor * 0.25, litColor, 0.90) + offColor * 0.12;
+            gl_FragColor = vec4(finalCol, 1.0);
+          }
+        `
+      });
+
+      const mountY = p.baseOffsetY;
+      candleBody.scale.set(p.outerDiam / 37.0, Math.max(0.2, p.baseOffsetY / 17.0), p.outerDiam / 37.0);
+      candleBody.position.y = p.baseOffsetY / 2;
+      candleFlame.position.y = p.baseOffsetY + 4.5;
+
+      lithoMesh = new THREE.Mesh(geom, customMat);
+      lithoMesh.position.y = mountY;
+      scene.add(lithoMesh);
+
+      // Vista previa del anillo zócalo inferior (en tono oscuro/contraste)
+      if (isFullCylinder && mountY > 2) {
+        const ringH = 6.5;
+        const ringGeom = new THREE.CylinderGeometry(dims.outerRadius + 1.4, dims.outerRadius + 1.4, ringH, 64, 1, true);
+        const ringMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.6, side: THREE.DoubleSide });
+        baseRingPreviewMesh = new THREE.Mesh(ringGeom, ringMat);
+        baseRingPreviewMesh.position.y = mountY + 0.5;
+        scene.add(baseRingPreviewMesh);
+      }
+
+      if (p.topCapMode === 'separate' && isFullCylinder) {
+        const capGeom = new THREE.CylinderGeometry(dims.outerRadius, dims.outerRadius, 1.8, 64);
+        const capMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.6 });
+        topCapPreviewMesh = new THREE.Mesh(capGeom, capMat);
+        topCapPreviewMesh.position.y = mountY + dims.totalPrintHeight + 0.9;
+        scene.add(topCapPreviewMesh);
+      }
+
+      controls.target.set(0, mountY + dims.totalPrintHeight / 2, 0);
+
+      const triCount = indices.length / 3;
+      document.getElementById('metricsBox').innerHTML =
+        `Ø Ext. base: <strong>${p.outerDiam.toFixed(1)} mm</strong> · Altura total: <strong>${dims.totalPrintHeight.toFixed(1)} mm</strong><br/>` +
+        `Malla STL: <strong>${triCount.toLocaleString()} triángulos</strong> (100% manifold cerrada)`;
+    }
+
+    function getLightPowerValue() {
+      const basePwr = state.lightMode === 'cr2032' ? 0.72 : (state.lightMode === 'cob' ? 1.45 : 1.08);
+      const p = getParams();
+      // El cono reflector de la tapa recupera ~18% de luz hacia las paredes
+      return (p.topCapMode === 'separate' && p.arcAngleDeg >= 359.99) ? basePwr * 1.18 : basePwr;
+    }
+
+    function applyLightSimulation() {
+      const pwr = getLightPowerValue();
+      const fil = FILAMENT_PRESETS[state.filamentMode] || FILAMENT_PRESETS.white;
+
+      candleLight.intensity = state.candleOn ? pwr * 2.2 : 0;
+      candleFlame.visible = state.candleOn;
+
+      if (lithoMesh && lithoMesh.material && lithoMesh.material.uniforms) {
+        lithoMesh.material.uniforms.uLightOn.value = state.candleOn ? 1.0 : 0.0;
+        lithoMesh.material.uniforms.uLightPower.value = pwr;
+        lithoMesh.material.uniforms.uBaseColor.value.set(...fil.base);
+        lithoMesh.material.uniforms.uGlowColor.value.set(...fil.glow);
+      }
+    }
+
+    // ============================================================================
+    // 5. EXPORTACIÓN BINARIA STL (CILINDRO, TAPA REFLECTORA Y ANILLO ZÓCALO)
+    // ============================================================================
+    function writeBinarySTLAndDownload(positions, indices, filename) {
+      const triCount = indices.length / 3;
+      const buffer = new ArrayBuffer(84 + triCount * 50);
+      const view = new DataView(buffer);
+
+      const header = 'Binary STL generated by LithoPure 3D Studio';
+      for (let i = 0; i < header.length; i++) view.setUint8(i, header.charCodeAt(i));
+      view.setUint32(80, triCount, true);
+
+      let offset = 84;
+      for (let t = 0; t < triCount; t++) {
+        const i0 = indices[t * 3] * 3;
+        const i1 = indices[t * 3 + 1] * 3;
+        const i2 = indices[t * 3 + 2] * 3;
+
+        const ax = positions[i0], ay = -positions[i0 + 2], az = positions[i0 + 1];
+        const bx = positions[i1], by = -positions[i1 + 2], bz = positions[i1 + 1];
+        const cx = positions[i2], cy = -positions[i2 + 2], cz = positions[i2 + 1];
+
+        const ux = bx - ax, uy = by - ay, uz = bz - az;
+        const vx = cx - ax, vy = cy - ay, vz = cz - az;
+        let nx = uy * vz - uz * vy;
+        let ny = uz * vx - ux * vz;
+        let nz = ux * vy - uy * vx;
+        const len = Math.hypot(nx, ny, nz) || 1;
+        nx /= len; ny /= len; nz /= len;
+
+        view.setFloat32(offset, nx, true); offset += 4;
+        view.setFloat32(offset, ny, true); offset += 4;
+        view.setFloat32(offset, nz, true); offset += 4;
+
+        view.setFloat32(offset, ax, true); offset += 4;
+        view.setFloat32(offset, ay, true); offset += 4;
+        view.setFloat32(offset, az, true); offset += 4;
+
+        view.setFloat32(offset, bx, true); offset += 4;
+        view.setFloat32(offset, by, true); offset += 4;
+        view.setFloat32(offset, bz, true); offset += 4;
+
+        view.setFloat32(offset, cx, true); offset += 4;
+        view.setFloat32(offset, cy, true); offset += 4;
+        view.setFloat32(offset, cz, true); offset += 4;
+
+        view.setUint16(offset, 0, true); offset += 2;
+      }
+
+      const blob = new Blob([buffer], { type: 'application/octet-stream' });
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(blob);
+      link.download = filename;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+    }
+
+    function exportBinarySTL() {
+      if (!state.lastMeshData) buildAndRender();
+      const p = getParams();
+      const { positions, indices } = state.lastMeshData;
+      const fname = `litofania_Dext${p.outerDiam.toFixed(1)}_H${p.height}.stl`;
+      writeBinarySTLAndDownload(positions, indices, fname);
+      showToast(`STL descargado: ${fname}`);
+    }
+
+    function exportTopCapSTL() {
+      const p = getParams();
+      const dims = computeDimensions(p);
+      const segs = 96;
+      const rOut = dims.outerRadius;
+      const rLipOut = dims.innerRadius - 0.25;
+      const rLipIn = Math.max(4, rLipOut - 1.3);
+      const hDisc = 1.6;
+      const hLip = hDisc + 2.0;
+      // Cono reflector interior (se imprime boca abajo sin soportes, ángulo > 45°)
+      const coneDepth = Math.min(8.5, rLipIn * 0.55);
+      const hConeTip = hDisc + coneDepth;
+
+      // Perfil de revolución cerrado (Z=0 es la cara superior apoyada en cama boca abajo)
+      const profile = [
+        [0.01, 0],
+        [rOut, 0],
+        [rOut, hDisc],
+        [rLipOut, hDisc],
+        [rLipOut, hLip],
+        [rLipIn, hLip],
+        [rLipIn, hDisc],
+        [0.01, hConeTip]
+      ];
+
+      const positions = [];
+      const indices = [];
+      const pCount = profile.length;
+
+      for (let s = 0; s < segs; s++) {
+        const theta = (s / segs) * Math.PI * 2;
+        const cosT = Math.cos(theta);
+        const sinT = Math.sin(theta);
+        for (let k = 0; k < pCount; k++) {
+          positions.push(profile[k][0] * cosT, profile[k][1], profile[k][0] * sinT);
+        }
+      }
+
+      for (let s = 0; s < segs; s++) {
+        const sNext = (s + 1) % segs;
+        for (let k = 0; k < pCount; k++) {
+          const kNext = (k + 1) % pCount;
+          const a = s * pCount + k;
+          const b = sNext * pCount + k;
+          const c = sNext * pCount + kNext;
+          const d = s * pCount + kNext;
+          indices.push(a, c, b);
+          indices.push(a, d, c);
+        }
+      }
+
+      const fname = `tapa_reflectora_Dext${p.outerDiam.toFixed(1)}mm.stl`;
+      writeBinarySTLAndDownload(new Float32Array(positions), indices, fname);
+      showToast(`Tapa con cono reflector descargada (boca abajo): ${fname}`);
+    }
+
+    function exportBaseRingSTL() {
+      const p = getParams();
+      const dims = computeDimensions(p);
+      const segs = 96;
+      const clearance = 0.25; // Holgura de encaje suave
+      const rInner = dims.outerRadius + clearance;
+      const rOuter = rInner + 1.4; // Pared de 1.4 mm (3 perímetros)
+      const hTotal = 7.0; // 4.5 mm abrazan la vela + 2.5 mm abrazan el aro base de la litofanía
+
+      // Perfil de revolución cerrado de sección rectangular
+      const profile = [
+        [rInner, 0],
+        [rOuter, 0],
+        [rOuter, hTotal],
+        [rInner, hTotal]
+      ];
+
+      const positions = [];
+      const indices = [];
+      const pCount = profile.length;
+
+      for (let s = 0; s < segs; s++) {
+        const theta = (s / segs) * Math.PI * 2;
+        const cosT = Math.cos(theta);
+        const sinT = Math.sin(theta);
+        for (let k = 0; k < pCount; k++) {
+          positions.push(profile[k][0] * cosT, profile[k][1], profile[k][0] * sinT);
+        }
+      }
+
+      for (let s = 0; s < segs; s++) {
+        const sNext = (s + 1) % segs;
+        for (let k = 0; k < pCount; k++) {
+          const kNext = (k + 1) % pCount;
+          const a = s * pCount + k;
+          const b = sNext * pCount + k;
+          const c = sNext * pCount + kNext;
+          const d = s * pCount + kNext;
+          indices.push(a, c, b);
+          indices.push(a, d, c);
+        }
+      }
+
+      const fname = `anillo_zocalo_Dint${(rInner * 2).toFixed(1)}mm.stl`;
+      writeBinarySTLAndDownload(new Float32Array(positions), indices, fname);
+      showToast(`Anillo zócalo descargado: ${fname}`);
+    }
+
+    // ============================================================================
+    // 6. EVENTOS DE INTERFAZ Y SINCRONIZACIÓN
+    // ============================================================================
+    document.getElementById('imgInput').addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        const img = new Image();
+        img.onload = () => {
+          state.sourceImage = img;
+          buildAndRender();
+          showToast('Fotografía cargada y proyectada en 3D.');
+        };
+        img.src = ev.target.result;
+      };
+      reader.readAsDataURL(file);
+    });
+
+    const sliderConfigs = [
+      { id: 'panX', label: 'valPanX', fmt: (v) => (v > 0 ? '+' : '') + v + '%', live: true },
+      { id: 'panY', label: 'valPanY', fmt: (v) => (v > 0 ? '+' : '') + v + '%', live: true },
+      { id: 'imgZoom', label: 'valZoom', fmt: (v) => v + '%', live: true },
+      { id: 'contrast', label: 'valContrast', fmt: (v) => (v >= 0 ? '+' : '') + v + '%', live: false },
+      { id: 'gamma', label: 'valGamma', fmt: (v) => parseFloat(v).toFixed(2), live: false },
+      { id: 'blur', label: 'valBlur', fmt: (v) => parseFloat(v).toFixed(1), live: false },
+      { id: 'seamBlend', label: 'valSeam', fmt: (v) => v + '%', live: true },
+      { id: 'meshRes', label: 'valRes', fmt: (v) => parseFloat(v).toFixed(2) + ' mm', live: false }
+    ];
+
+    sliderConfigs.forEach(cfg => {
+      const el = document.getElementById(cfg.id);
+      if (!el) return;
+      el.addEventListener('input', (e) => {
+        const v = e.target.value;
+        document.getElementById(cfg.label).textContent = cfg.fmt(v);
+        if (cfg.live) {
+          const p = getParams();
+          const dims = computeDimensions(p);
+          processImageToThicknessMap(p, dims);
+        }
+      });
+      if (cfg.live) {
+        el.addEventListener('change', buildAndRender);
+      }
+    });
+
+    ['arcAngle', 'outerDiam', 'height', 'border', 'baseOffsetY', 'skirtHeight', 'baseFlangeThick', 'minThick', 'maxThick', 'topCapMode'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.addEventListener('change', buildAndRender);
+    });
+
+    document.getElementById('filamentPreset').addEventListener('change', (e) => {
+      state.filamentMode = e.target.value;
+      applyLightSimulation();
+    });
+
+    document.getElementById('btnGenerate').addEventListener('click', () => {
+      buildAndRender();
+      showToast('Malla 3D actualizada.');
+    });
+
+    document.getElementById('btnExportSTL').addEventListener('click', exportBinarySTL);
+    document.getElementById('btnExportCapSTL').addEventListener('click', exportTopCapSTL);
+    document.getElementById('btnExportRingSTL').addEventListener('click', exportBaseRingSTL);
+
+    document.getElementById('lightPreset').addEventListener('change', (e) => {
+      state.lightMode = e.target.value;
+      applyLightSimulation();
+    });
+
+    document.getElementById('btnToggleCandle').addEventListener('click', (e) => {
+      state.candleOn = !state.candleOn;
+      applyLightSimulation();
+      e.target.textContent = state.candleOn ? '💡 Luz: ON' : '💡 Luz: OFF';
+    });
+
+    buildAndRender();
+  </script>
+</body>
+</html>

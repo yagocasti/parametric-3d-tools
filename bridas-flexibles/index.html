@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="es">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Generador de bridas TPU</title>
+<style>
+:root{color-scheme:light;--bg:#edf1f4;--panel:#fff;--ink:#172a38;--muted:#60717d;--line:#dce4e8;--accent:#0b766c;--soft:#e9f5f2}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,Segoe UI,sans-serif}
+header{background:#183740;color:#fff;padding:22px max(calc((100vw - 1200px)/2),24px)}header h1{font-size:25px;margin:0;font-weight:650;letter-spacing:-.7px}header p{margin:4px 0 0;color:#c4d7db;font-size:13px}
+main{max-width:1248px;margin:24px auto;padding:0 24px;display:grid;grid-template-columns:340px minmax(0,1fr);gap:20px;align-items:start}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;box-shadow:0 4px 18px #18374008;overflow:hidden}.controls{padding:21px}.section-title{font-size:16px;margin:0 0 16px}
+.label{font-size:13px;font-weight:650;display:block;margin-bottom:6px}.unit{display:flex;align-items:center;gap:6px;border:1px solid #cbd6db;border-radius:8px;padding:0 9px;background:#fff}.unit:focus-within{outline:2px solid #70b8b0;outline-offset:1px}.unit input{font:inherit;color:var(--ink);width:100%;border:0;outline:none;padding:9px 0;background:transparent}.unit span{color:var(--muted);font-size:12px}
+.field{margin-bottom:17px}input[type=range]{width:100%;accent-color:var(--accent);margin:12px 0 0}.presets{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+button{font:inherit;cursor:pointer;border:1px solid #cbd6db;border-radius:8px;background:white;color:var(--ink);padding:8px 13px;font-weight:600;transition:background .15s}button:hover{background:#edf5f4}button:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid #0b766c;outline-offset:3px}button:disabled{opacity:.5;cursor:not-allowed}button.active{background:var(--soft);border-color:#86c2b9;color:#095f57}
+.presets button{font-size:12px;flex:1;padding:6px 5px}details{border-top:1px solid var(--line);padding-top:14px;margin-top:8px}summary{cursor:pointer;font-weight:650;color:var(--accent);font-size:13px}details .grid{margin-top:14px;display:grid;grid-template-columns:1fr 1fr;gap:12px}details .field{margin:0}
+.note{font-size:12px;color:var(--muted);margin:7px 0 0}.actions{display:grid;gap:9px;margin-top:21px}.primary{background:var(--accent);border-color:var(--accent);color:white;padding:13px 15px}.primary:hover{background:#08645d}.secondary{font-size:13px}
+.preview-head{padding:19px 22px 12px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}.preview-head h2{margin:0;font-size:17px}.tabs{display:flex;gap:4px}.tabs button{padding:6px 12px;font-size:12px}
+.canvas-wrap{margin:0 14px;background:#f4f8fa;border:1px solid #e1eaee;border-radius:12px;overflow:hidden;position:relative}canvas{width:100%;height:330px;display:block;touch-action:none}.viewhint{padding:8px 16px;font-size:12px;color:var(--muted);margin:0}.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:var(--line);border-top:1px solid var(--line);margin-top:12px}.stat{background:white;padding:16px 18px}.stat strong{font-size:23px;display:block;letter-spacing:-.7px}.stat span{font-size:12px;color:var(--muted)}.info{padding:18px 22px;border-top:1px solid var(--line);font-size:13px}.info p{margin:6px 0;color:var(--muted)}.info strong{color:var(--ink)}
+.status{padding:10px 12px;border-radius:8px;background:var(--soft);color:#126253;font-size:13px;min-height:38px;margin-top:15px}.status.error{background:#fceae7;color:#9b2b21}.status.warn{background:#fff3dc;color:#845711}.footer{max-width:1200px;margin:0 auto 24px;padding:0 24px;color:var(--muted);font-size:12px}
+@media(max-width:820px){main{grid-template-columns:1fr;max-width:680px;margin:14px auto;padding:0 14px}.controls{padding:18px}header{padding:18px}canvas{height:290px}.stats .stat{padding:12px}.stat strong{font-size:20px}}
+@media(max-width:380px){.stats{grid-template-columns:1fr}.stat{display:flex;justify-content:space-between;align-items:center}.stat strong{order:2}}
+</style></head>
+<body><header><h1>Generador de bridas TPU</h1><p>Cierre de botón reutilizable · modelo paramétrico listo para imprimir</p></header>
+<main>
+<section class="panel controls"><h2 class="section-title">Dimensiones</h2>
+<div class="field"><label class="label" for="length">Longitud total</label><div class="unit"><input id="length" type="number" min="50" max="400" step="1" value="100"><span>mm</span></div><input id="lengthSlider" type="range" min="50" max="400" value="100" aria-label="Longitud total"><div class="presets"><button data-length="100" class="active">100</button><button data-length="150">150</button><button data-length="200">200</button><button data-length="300">300</button><button data-length="400">400</button></div></div>
+<div class="field"><label class="label" for="width">Ancho de la correa</label><div class="unit"><input id="width" type="number" min="11" max="30" step="0.5" value="14"><span>mm</span></div><p class="note">14 mm: ancho del diseño probado.</p></div>
+<div class="field"><label class="label" for="quantity">Cantidad de bridas</label><div class="unit"><input id="quantity" type="number" min="1" max="20" step="1" value="1"><span>uds.</span></div></div>
+<div id="layoutFields" hidden><div class="field"><label class="label" for="columns">Columnas</label><div class="unit"><input id="columns" type="number" min="1" max="20" step="1" value="1"><span>uds.</span></div></div>
+<div class="field"><label class="label" for="spacing">Separación entre piezas</label><div class="unit"><input id="spacing" type="number" min="1" max="30" step="0.5" value="5"><span>mm</span></div><p class="note">Todas las piezas se exportan como sólidos separados dentro de un único STL.</p></div></div>
+<details><summary>Ajustes avanzados</summary><div class="grid">
+<div class="field"><label class="label" for="thickness">Espesor</label><div class="unit"><input id="thickness" type="number" min="0.72" max="3" step="0.24" value="1.44"><span>mm</span></div></div>
+<div class="field"><label class="label" for="pitch">Paso agujeros</label><div class="unit"><input id="pitch" type="number" min="5" max="30" step="0.5" value="10"><span>mm</span></div></div>
+<div class="field"><label class="label" for="hole">Ø agujero</label><div class="unit"><input id="hole" type="number" min="3" max="14" step="0.1" value="5.2"><span>mm</span></div></div>
+<div class="field"><label class="label" for="neck">Ø cuello</label><div class="unit"><input id="neck" type="number" min="2.5" max="13" step="0.1" value="4.4"><span>mm</span></div></div>
+<div class="field"><label class="label" for="head">Ø botón</label><div class="unit"><input id="head" type="number" min="4" max="16" step="0.1" value="6.8"><span>mm</span></div></div>
+<div class="field"><label class="label" for="gap">Holgura axial</label><div class="unit"><input id="gap" type="number" min="0.24" max="1.5" step="0.12" value="0.48"><span>mm</span></div></div>
+</div><p class="note">Los valores iniciales coinciden con la brida probada en TPU 93A.</p></details>
+<div class="status" id="status" role="status" aria-live="polite">Calculando geometría…</div>
+<div class="actions"><button id="download" class="primary" disabled>Descargar STL</button><button id="reset" class="secondary">Restablecer diseño probado</button></div>
+</section>
+<section class="panel"><div class="preview-head"><h2>Vista previa</h2><div class="tabs"><button class="active" data-view="3d">3D</button><button data-view="top">Superior</button><button data-view="side">Lateral</button><button data-view="layout">Distribución</button></div></div>
+<div class="canvas-wrap"><canvas id="preview" aria-label="Vista previa del modelo de brida"></canvas><p class="viewhint" id="viewhint">Arrastra para girar el modelo 3D.</p></div>
+<div class="stats"><div class="stat"><strong id="holes">—</strong><span>Agujeros por brida</span></div><div class="stat"><strong id="diameter">—</strong><span>Ø haz aprox. (mm)</span></div><div class="stat"><strong id="volume">—</strong><span>Volumen total (cm³)</span></div></div>
+<div class="info"><strong>Impresión recomendada</strong><p>TPU 93A · boquilla 0,6 mm · capa 0,24 mm · 100 % de relleno · sin soportes. Importa el STL en milímetros, con la banda plana sobre la cama.</p><p>El diámetro del haz es una estimación circular sin estirar la correa; el cierre y el ajuste dependen del TPU y de la impresión.</p></div>
+</section></main>
+<div class="footer">Funciona sin conexión. El STL se genera en tu navegador y no se envía a ningún servidor.</div>
+
+<script id="geometry">
+"use strict";
+const DEFAULTS={length:100,width:14,thickness:1.44,pitch:10,hole:5.2,neck:4.4,head:6.8,gap:0.48};
+const bounds={length:[50,400],width:[11,30],thickness:[.72,3],pitch:[5,30],hole:[3,14],neck:[2.5,13],head:[4,16],gap:[.24,1.5]};
+const snap=n=>Math.round(n*1e7)/1e7;
+function validate(p){
+ for(const [k,[a,b]] of Object.entries(bounds))if(!Number.isFinite(p[k])||p[k]<a||p[k]>b)throw Error('Revisa los valores: hay una medida fuera del rango permitido.');
+ if(p.neck>=p.hole || p.hole>=p.head)throw Error('El cuello debe ser menor que el agujero, y el botón mayor que el agujero.');
+ if(p.hole-p.neck<.2 || p.head-p.hole<.4)throw Error('Aumenta la diferencia entre diámetros para disponer de holgura y retención.');
+ if(p.width<=Math.max(p.head,p.hole,p.neck+1.44)+4)throw Error('Aumenta el ancho: deja al menos 2 mm de material a cada lado.');
+ if(p.pitch<=p.hole+2)throw Error('Aumenta el paso: deja más de 2 mm entre agujeros.');
+ const R=p.width/2, button=R, root=p.neck/2+.72, hr=p.hole/2;
+ const first=Math.max(30,button+root+hr+3),last=p.length-Math.max(10,R+1,hr+3);
+ const holes=[];for(let x=first;x<=last+1e-8;x+=p.pitch)holes.push(snap(x));
+ if(!holes.length)throw Error('La longitud es insuficiente para colocar un agujero.');
+ return {R,button,root,hr,holes};
+}
+function geometry(p){
+ const {R,button,root,hr,holes}=validate(p), L=p.length,T=p.thickness;
+ const rootCircle={c:button,r:root}, hc=holes.map(c=>({c,r:hr}));
+ const stations=[0,R,L-R,L];
+ function samples(c,r){for(let i=0;i<=40;i++)stations.push(snap(c+r*Math.cos(i*Math.PI/40)));}
+ samples(R,R);samples(L-R,R);samples(button,root);hc.forEach(({c,r})=>samples(c,r));
+ // Only keep the semicircular outer end samples in the actual capsule; the
+ // extra interior stations from both full circles are harmless.
+ const xs=[...new Set(stations.filter(x=>x>=-1e-7&&x<=L+1e-7).map(x=>snap(Math.max(0,Math.min(L,x)))))]
+   .sort((a,b)=>a-b).filter((x,i,a)=>i===0||x-a[i-1]>1e-6);
+ function arc(x,c,r){const dx=Math.abs(x-c);return dx>=r-1e-6?0:snap(Math.sqrt(Math.max(0,r*r-dx*dx)));}
+ function outer(x){return x<R?arc(x,R,R):x>L-R?arc(x,L-R,R):R;}
+ function cut(x,cs){for(const {c,r} of cs)if(Math.abs(x-c)<r-1e-6)return arc(x,c,r);return 0;}
+ const v=[],map=new Map(),faces=[];
+ function vertex(x,y,z){const a=[snap(x),snap(y),snap(z)],k=a.join(',');if(!map.has(k)){map.set(k,v.length);v.push(a);}return map.get(k);}
+ function tri(a,b,c){if(a===b||b===c||a===c)return;const A=v[a],B=v[b],C=v[c],n=cross(sub(B,A),sub(C,A));if(Math.hypot(...n)<1e-12)return;faces.push([a,b,c]);}
+ function quad(a,b,c,d){tri(a,b,c);tri(a,c,d);}
+ function surface(z,cs,top){
+  for(let i=0;i<xs.length-1;i++){
+   const a=xs[i],b=xs[i+1],oa=outer(a),ob=outer(b),ia=cut(a,cs),ib=cut(b,cs);
+   const upper=[vertex(a,ia,z),vertex(b,ib,z),vertex(b,ob,z),vertex(a,oa,z)];
+   const lower=[vertex(a,-oa,z),vertex(b,-ob,z),vertex(b,-ib,z),vertex(a,-ia,z)];
+   for(const q of [upper,lower]){if(!top)q.reverse();quad(...q);}
+  }
+ }
+ surface(0,hc,false);surface(T,[...hc,rootCircle],true);
+ // CCW perimeter: lower side left-to-right, then upper side right-to-left.
+ const outline=[...xs.map(x=>[x,-outer(x)]),...xs.slice(1,-1).reverse().map(x=>[x,outer(x)])];
+ function ring(c,r,ccw=true){
+  const ar=xs.filter(x=>x>=c-r-1e-6&&x<=c+r+1e-6);
+  const pts=[...ar.map(x=>[x,-arc(x,c,r)]),...ar.slice(1,-1).reverse().map(x=>[x,arc(x,c,r)])];
+  return ccw?pts:pts.reverse();
+ }
+ function wall(points,z0,z1){
+  for(let i=0;i<points.length;i++){
+   const a=points[i],b=points[(i+1)%points.length];
+   quad(vertex(...a,z0),vertex(...b,z0),vertex(...b,z1),vertex(...a,z1));
+  }
+ }
+ wall(outline,0,T);for(const h of hc)wall(ring(h.c,h.r,false),0,T);
+ // The button shares the exact base perimeter with a cut in the top of
+ // the strap, so the resulting mesh is one solid, not overlapping shells.
+ const base=ring(button,root),r=p.neck/2,cap=p.head/2,z1=T+T+p.gap,z2=z1+(cap-r);
+ const profile=[[root,T],[r,T+.48],[r,z1],[cap,z2],[cap,z2+.48],[cap-.72,z2+1.20]];
+ const rings=profile.map(([rad,z])=>base.map(([x,y])=>vertex(button+(x-button)*rad/root,y*rad/root,z)));
+ for(let j=0;j<rings.length-1;j++)for(let i=0;i<base.length;i++){
+  const n=(i+1)%base.length;quad(rings[j][i],rings[j][n],rings[j+1][n],rings[j+1][i]);
+ }
+ const top=rings.at(-1),center=vertex(button,0,profile.at(-1)[1]);for(let i=0;i<top.length;i++)tri(top[i],top[(i+1)%top.length],center);
+ let volume=0;for(const [a,b,c] of faces)volume+=dot(v[a],cross(v[b],v[c]))/6;
+ return {vertices:v,faces,volume,height:profile.at(-1)[1],holes,button,profile,params:p};
+}
+function sub(a,b){return a.map((x,i)=>x-b[i]);}
+function dot(a,b){return a.reduce((s,x,i)=>s+x*b[i],0);}
+function cross(a,b){return [a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];}
+function checkMesh(m){
+ const edges=new Map();
+ for(const f of m.faces)for(let i=0;i<3;i++){const a=f[i],b=f[(i+1)%3],k=a<b?a+','+b:b+','+a;let e=edges.get(k)||[0,0];e[0]++;e[1]+=a<b?1:-1;edges.set(k,e);}
+ for(const e of edges.values())if(e[0]!==2||e[1]!==0)throw Error('La geometría no ha superado la comprobación de malla cerrada. Ajusta las dimensiones.');
+ if(!(m.volume>0))throw Error('La geometría no tiene volumen válido.');
+ const used=new Set(m.faces.flat()),chi=used.size-edges.size+m.faces.length;
+ if(chi!==2-2*m.holes.length)throw Error('La geometría no tiene el número de orificios esperado.');
+ return true;
+}
+function makeLayout(p,quantity=1,columns=1,spacing=5){
+ if(!Number.isInteger(quantity)||quantity<1||quantity>20)throw Error('La cantidad debe estar entre 1 y 20.');
+ if(!Number.isInteger(columns)||columns<1||columns>20)throw Error('Las columnas deben estar entre 1 y 20.');
+ if(!Number.isFinite(spacing)||spacing<1||spacing>30)throw Error('La separación debe estar entre 1 y 30 mm.');
+ columns=Math.min(columns,quantity);
+ const rows=Math.ceil(quantity/columns),offsets=Array.from({length:quantity},(_,i)=>[(i%columns)*(p.length+spacing),Math.floor(i/columns)*(p.width+spacing),0]);
+ return {quantity,columns,rows,spacing,offsets,width:columns*p.length+(columns-1)*spacing,height:rows*p.width+(rows-1)*spacing};
+}
+function binarySTL(m,layout=makeLayout(m.params)){
+ checkMesh(m);const buffer=new ArrayBuffer(84+m.faces.length*layout.quantity*50),dv=new DataView(buffer);
+ new Uint8Array(buffer,0,80).set(new TextEncoder().encode('Brida TPU - milimetros').slice(0,80));
+ dv.setUint32(80,m.faces.length*layout.quantity,true);let offset=84;
+ const normals=m.faces.map(f=>{const [a,b,c]=f.map(i=>m.vertices[i]),n=cross(sub(b,a),sub(c,a)),mag=Math.hypot(...n);return n.map(y=>y/mag);});
+ for(const shift of layout.offsets){
+  const vertices=m.vertices.map(v=>v.map((x,i)=>Math.fround(x+shift[i])));
+  for(let i=0;i<m.faces.length;i++){
+   const [a,b,c]=m.faces[i].map(j=>vertices[j]);
+   if(Math.hypot(...cross(sub(b,a),sub(c,a)))===0)throw Error('La precisión del STL es insuficiente para esta distribución; reduce las columnas o la cantidad.');
+   for(const x of [...normals[i],...a,...b,...c]){dv.setFloat32(offset,x,true);offset+=4;}dv.setUint16(offset,0,true);offset+=2;
+  }
+ }
+ return buffer;
+}
+</script>
+<script id="ui">
+const $=id=>document.getElementById(id);
+const fields=Object.keys(DEFAULTS),canvas=$('preview'),ctx=canvas.getContext('2d');
+let model=null,layout=null,mode='3d',yaw=-.14,pitch=.89,drag=null,requested=false;
+function read(){return Object.fromEntries(fields.map(k=>[k,$(k).value===''?NaN:Number($(k).value)]));}
+function status(msg,kind=''){ $('status').textContent=msg;$('status').className='status'+(kind?' '+kind:'');}
+function update(){
+ try{
+  const p=read();
+  const quantity=Number($('quantity').value),multi=quantity>1;
+  $('layoutFields').hidden=!multi;
+  layout=makeLayout(p,quantity,multi?Number($('columns').value):1,multi?Number($('spacing').value):5);
+  model=geometry(p);checkMesh(model);
+  $('lengthSlider').value=p.length;
+  document.querySelectorAll('[data-length]').forEach(b=>b.classList.toggle('active',+b.dataset.length===p.length));
+  $('holes').textContent=model.holes.length;
+  const min=Math.max(0,(model.holes[0]-model.button)/Math.PI-p.thickness);
+  const max=Math.max(0,(model.holes.at(-1)-model.button)/Math.PI-p.thickness);
+  $('diameter').textContent=min.toFixed(0)+'–'+max.toFixed(0);
+  $('volume').textContent=(model.volume*layout.quantity/1000).toFixed(2);
+  $('download').disabled=false;$('download').textContent=layout.quantity===1?'Descargar STL':'Descargar STL · '+layout.quantity+' bridas';
+  const warning=p.head/p.hole>1.45?'El botón exige bastante estiramiento; prueba una sola brida.':Math.abs(p.thickness/.24-Math.round(p.thickness/.24))>.01?'El espesor no es múltiplo de 0,24 mm. Revisa la altura de capa.':'Modelo válido · malla cerrada';
+  status(warning,warning.startsWith('Modelo')?'':'warn');
+ }catch(e){model=null;layout=null;$('download').disabled=true;status(e.message,'error');for(const id of ['holes','diameter','volume'])$(id).textContent='—';}
+ draw();
+}
+function draw(){
+ const rect=canvas.getBoundingClientRect(),D=Math.min(devicePixelRatio||1,2),W=rect.width,H=rect.height;
+ canvas.width=Math.max(1,Math.round(W*D));canvas.height=Math.max(1,Math.round(H*D));ctx.setTransform(D,0,0,D,0,0);
+ ctx.clearRect(0,0,W,H);ctx.fillStyle='#f4f8fa';ctx.fillRect(0,0,W,H);
+ if(!model){ctx.fillStyle='#60717d';ctx.font='14px system-ui';ctx.textAlign='center';ctx.fillText('Ajusta los parámetros para ver el modelo.',W/2,H/2);return;}
+ const m=model,p=m.params;
+ if(mode==='layout'||(mode==='top'&&layout.quantity>1)){
+  const scale=Math.max(.01,Math.min((W-50)/layout.width,(H-55)/layout.height));
+  const ox=(W-layout.width*scale)/2,oy=(H-layout.height*scale)/2-5;
+  for(const [x,y] of layout.offsets){
+   const a=ox+x*scale,b=oy+y*scale+p.width*scale/2;
+   ctx.fillStyle='#18887b';ctx.strokeStyle='#105e55';ctx.lineWidth=.8;
+   ctx.beginPath();ctx.roundRect(a,b-p.width*scale/2,p.length*scale,p.width*scale,p.width*scale/2);
+   for(const h of m.holes){ctx.moveTo(a+(h+p.hole/2)*scale,b);ctx.arc(a+h*scale,b,p.hole*scale/2,0,Math.PI*2);}
+   ctx.fill('evenodd');ctx.stroke();ctx.beginPath();ctx.arc(a+m.button*scale,b,p.head*scale/2,0,Math.PI*2);ctx.fillStyle='#46a99a';ctx.fill();ctx.stroke();
+  }
+  ctx.textAlign='center';ctx.fillStyle='#60717d';ctx.font='12px system-ui';ctx.fillText(layout.quantity+' '+(layout.quantity===1?'brida':'bridas')+' · '+layout.width.toFixed(1)+' × '+layout.height.toFixed(1)+' mm',W/2,H-12);return;
+ }
+ if(mode==='top'||mode==='side'){
+  const side=mode==='side',extent=side?m.height:p.width,scale=Math.min((W-60)/p.length,(H-92)/extent);
+  const ox=(W-p.length*scale)/2,oy=H/2;
+  const P=(x,y)=>[ox+x*scale,oy-y*scale],rectPath=(x,y,w,h)=>ctx.roundRect(x,y,w,h,Math.min(h/2,14*scale/2));
+  ctx.fillStyle='#18887b';ctx.strokeStyle='#105e55';ctx.lineWidth=1.2;
+  if(!side){
+   ctx.beginPath();ctx.roundRect(ox,oy-p.width*scale/2,p.length*scale,p.width*scale,p.width*scale/2);
+   for(const x of m.holes){ctx.moveTo(ox+(x+p.hole/2)*scale,oy);ctx.arc(ox+x*scale,oy,p.hole*scale/2,0,Math.PI*2);}
+   ctx.fill('evenodd');ctx.stroke();ctx.beginPath();ctx.arc(ox+m.button*scale,oy,p.head*scale/2,0,Math.PI*2);ctx.fillStyle='#46a99a';ctx.fill();ctx.stroke();
+  }else{
+   const base=oy+m.height*scale/2;
+   ctx.fillRect(ox,base-p.thickness*scale,p.length*scale,p.thickness*scale);ctx.strokeRect(ox,base-p.thickness*scale,p.length*scale,p.thickness*scale);
+   ctx.beginPath();m.profile.forEach(([r,z],i)=>{const a=[ox+(m.button-r)*scale,base-z*scale];i?ctx.lineTo(...a):ctx.moveTo(...a);});
+   [...m.profile].reverse().forEach(([r,z])=>ctx.lineTo(ox+(m.button+r)*scale,base-z*scale));ctx.closePath();ctx.fill();ctx.stroke();
+  }
+  ctx.strokeStyle='#8499a4';ctx.fillStyle='#526977';ctx.font='12px system-ui';ctx.textAlign='center';
+  const dimY=side?oy+m.height*scale/2+27:oy+p.width*scale/2+27;
+  ctx.beginPath();ctx.moveTo(ox,dimY-5);ctx.lineTo(ox,dimY+5);ctx.moveTo(ox,dimY);ctx.lineTo(ox+p.length*scale,dimY);ctx.moveTo(ox+p.length*scale,dimY-5);ctx.lineTo(ox+p.length*scale,dimY+5);ctx.stroke();ctx.fillText(p.length+' mm',W/2,dimY+18);
+  ctx.fillText(side?'Altura total: '+m.height.toFixed(2)+' mm':'Ancho: '+p.width+' mm',W/2,Math.max(20,oy-extent*scale/2-20));return;
+ }
+ // Orthographic, shaded triangles from the SAME mesh as the STL.
+ const cos=Math.cos(yaw),sin=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch);
+ const verts=m.vertices.map(([x,y,z])=>{x-=p.length/2;z-=m.height/2;const X=x*cos-y*sin,Y=x*sin+y*cos;return [X,Y*cp-z*sp,Y*sp+z*cp];});
+ const minX=Math.min(...verts.map(v=>v[0])),maxX=Math.max(...verts.map(v=>v[0])),minY=Math.min(...verts.map(v=>v[1])),maxY=Math.max(...verts.map(v=>v[1]));
+ const s=Math.min((W-50)/(maxX-minX||1),(H-45)/(maxY-minY||1)),ox=W/2-(minX+maxX)*s/2,oy=H/2-(minY+maxY)*s/2;
+ const faces=m.faces.map(f=>{const [a,b,c]=f.map(i=>verts[i]);return {a,b,c,depth:(a[2]+b[2]+c[2])/3,n:cross(sub(b,a),sub(c,a))};}).filter(f=>f.n[2]>0).sort((a,b)=>a.depth-b.depth);
+ for(const {a,b,c,n} of faces){const mag=Math.hypot(...n);const light=Math.max(0,Math.min(1,dot(n,[-.3,-.4,.866])/mag));const color='rgb('+Math.round(22+25*light)+','+Math.round(102+65*light)+','+Math.round(96+60*light)+')';ctx.fillStyle=color;ctx.strokeStyle=color;ctx.lineWidth=.55;ctx.beginPath();ctx.moveTo(ox+a[0]*s,oy+a[1]*s);ctx.lineTo(ox+b[0]*s,oy+b[1]*s);ctx.lineTo(ox+c[0]*s,oy+c[1]*s);ctx.closePath();ctx.fill();ctx.stroke();}
+ ctx.textAlign='center';ctx.fillStyle='#60717d';ctx.font='12px system-ui';ctx.fillText(p.length+' × '+p.width+' × '+m.height.toFixed(2)+' mm',W/2,H-10);
+}
+function requestDraw(){if(!requested){requested=true;requestAnimationFrame(()=>{requested=false;draw();});}}
+fields.forEach(k=>$(k).addEventListener('input',update));
+function selectView(view){
+ mode=view;document.querySelectorAll('[data-view]').forEach(x=>x.classList.toggle('active',x.dataset.view===view));
+ $('viewhint').textContent=view==='3d'?'Arrastra para girar una brida en 3D.':view==='layout'?'Distribución de todas las piezas que se exportarán.':'Vista acotada en milímetros.';draw();
+}
+$('quantity').addEventListener('input',()=>{update();if(layout&&layout.quantity>1)selectView('layout');});
+for(const k of ['columns','spacing'])$(k).addEventListener('input',update);
+$('lengthSlider').addEventListener('input',()=>{$('length').value=$('lengthSlider').value;update();});
+document.querySelectorAll('[data-length]').forEach(b=>b.addEventListener('click',()=>{$('length').value=b.dataset.length;update();}));
+document.querySelectorAll('[data-view]').forEach(b=>b.addEventListener('click',()=>selectView(b.dataset.view)));
+$('reset').addEventListener('click',()=>{for(const k of fields)$(k).value=DEFAULTS[k];$('quantity').value=1;$('columns').value=1;$('spacing').value=5;yaw=-.14;pitch=.89;update();selectView('3d');});
+$('download').addEventListener('click',()=>{if(!model)return;try{const blob=new Blob([binarySTL(model,layout)],{type:'application/octet-stream'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='Brida_TPU_'+model.params.length+'x'+model.params.width+'mm'+(layout.quantity>1?'_'+layout.quantity+'uds':'')+'.stl';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000);}catch(e){status(e.message,'error');}});
+canvas.addEventListener('pointerdown',e=>{if(mode!=='3d')return;canvas.setPointerCapture(e.pointerId);drag={x:e.clientX,y:e.clientY};});
+canvas.addEventListener('pointermove',e=>{if(!drag)return;yaw+=(e.clientX-drag.x)*.012;pitch=Math.max(-1.35,Math.min(1.35,pitch+(e.clientY-drag.y)*.012));drag={x:e.clientX,y:e.clientY};requestDraw();});
+for(const event of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(event,()=>drag=null);
+new ResizeObserver(requestDraw).observe(canvas);update();
+</script></body></html>

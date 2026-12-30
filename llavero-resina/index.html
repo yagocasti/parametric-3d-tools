@@ -1,0 +1,1199 @@
+<!DOCTYPE html>
+<html lang="es" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Generador 3D de Llavero Ovalado - Resina UV</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="vendor/tailwind.js"></script>
+    
+    <!-- Google Fonts para la interfaz y respaldo visual -->
+    
+    <!-- opentype.js para convertir fuentes TTF/WOFF a curvas 3D limpias -->
+    <script src="vendor/opentype.min.js"></script>
+
+    <!-- Configuración de Tailwind -->
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: [system-ui, 'sans-serif'],
+                    },
+                    colors: {
+                        slate: {
+                            850: '#151f32',
+                            950: '#0b1120',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #0f172a;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #334155;
+            border-radius: 3px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #475569;
+        }
+
+        input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            background: transparent;
+            cursor: pointer;
+        }
+        input[type="range"]::-webkit-slider-runnable-track {
+            background: #334155;
+            height: 4px;
+            border-radius: 2px;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            margin-top: -5px;
+            background-color: #38bdf8;
+            height: 14px;
+            width: 14px;
+            border-radius: 50%;
+            box-shadow: 0 0 0 2px #0f172a;
+            transition: transform 0.1s ease;
+        }
+        input[type="range"]::-webkit-slider-thumb:hover {
+            transform: scale(1.15);
+            background-color: #7dd3fc;
+        }
+    </style>
+
+    <!-- Import Map para Three.js moderno (ES Modules) -->
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "./vendor/three.module.js",
+                "three/addons/": "./vendor/addons/"
+            }
+        }
+    </script>
+</head>
+<body class="bg-slate-950 text-slate-200 font-sans h-screen overflow-hidden flex flex-col md:flex-row select-none">
+
+    <!-- Panel Lateral de Controles -->
+    <aside class="w-full md:w-80 lg:w-96 bg-slate-900 border-b md:border-b-0 md:border-r border-slate-800 flex flex-col h-1/2 md:h-full z-10 shadow-2xl">
+        <!-- Cabecera -->
+        <header class="p-4 border-b border-slate-800 bg-slate-850 flex items-center justify-between shrink-0">
+            <div>
+                <h1 class="text-base font-bold text-white tracking-tight flex items-center gap-2">
+                    <span class="w-2.5 h-2.5 rounded-full bg-sky-400 shadow-[0_0_8px_rgba(56,189,248,0.8)]"></span>
+                    Llavero Studio 3D
+                </h1>
+                <p class="text-[11px] text-slate-400 mt-0.5">Paramétrico · Pared Trapezoidal · Resina UV</p>
+            </div>
+            <span id="font-status" class="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-400 border border-amber-500/20">
+                Cargando...
+            </span>
+        </header>
+
+        <!-- Controles desplazables -->
+        <div class="flex-1 overflow-y-auto p-4 space-y-5 text-xs">
+            
+            <!-- Sección: Texto y Fuente -->
+            <section class="space-y-3">
+                <h2 class="text-[11px] font-semibold uppercase tracking-wider text-sky-400 border-b border-slate-800 pb-1">Texto y Tipografía</h2>
+                
+                <div>
+                    <label class="block text-slate-400 mb-1">Texto del llavero</label>
+                    <input type="text" id="input-text" value="MARÍA" maxlength="16"
+                        class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white font-semibold focus:outline-none focus:border-sky-500 transition">
+                </div>
+
+                <div>
+                    <label class="block text-slate-400 mb-1">Estilo de fuente (Graffiti / Pluma)</label>
+                    <select id="input-font"
+                        class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-2 text-xs text-white focus:outline-none focus:border-sky-500 transition">
+                        <option value="Permanent Marker">Permanent Marker (Rotulador / Graffiti)</option>
+                        <option value="Pacifico">Pacifico (Caligrafía gruesa)</option>
+                        <option value="Bangers">Bangers (Cómic / Tag urbano)</option>
+                        <option value="Montserrat Black">Montserrat Black (Geométrica gruesa)</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label class="block text-slate-400 mb-1">O subir fuente local (.ttf / .otf)</label>
+                    <input type="file" id="input-font-file" accept=".ttf,.otf"
+                        class="w-full text-[11px] text-slate-400 file:mr-2.5 file:py-1.5 file:px-2.5 file:rounded-md file:border-0 file:text-[11px] file:font-medium file:bg-slate-800 file:text-sky-300 hover:file:bg-slate-700 cursor-pointer bg-slate-950 border border-slate-800 rounded-lg p-1">
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <div class="flex justify-between mb-1">
+                            <span class="text-slate-400">Tamaño (mm)</span>
+                            <span id="val-text-size" class="text-slate-200 font-mono">8.5</span>
+                        </div>
+                        <input type="range" id="input-text-size" min="4" max="15" step="0.1" value="8.5" class="w-full">
+                    </div>
+                    <div>
+                        <div class="flex justify-between mb-1">
+                            <span class="text-slate-400">Relieve Z (mm)</span>
+                            <span id="val-text-height" class="text-slate-200 font-mono">0.4</span>
+                        </div>
+                        <input type="range" id="input-text-height" min="0.2" max="2.0" step="0.1" value="0.4" class="w-full">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <div class="flex justify-between mb-1">
+                            <span class="text-slate-400">Ajuste X (mm)</span>
+                            <span id="val-text-x" class="text-slate-200 font-mono">-2.2</span>
+                        </div>
+                        <input type="range" id="input-text-x" min="-10" max="10" step="0.1" value="-2.2" class="w-full">
+                    </div>
+                    <div>
+                        <div class="flex justify-between mb-1">
+                            <span class="text-slate-400">Ajuste Y (mm)</span>
+                            <span id="val-text-y" class="text-slate-200 font-mono">0.0</span>
+                        </div>
+                        <input type="range" id="input-text-y" min="-8" max="8" step="0.1" value="0.0" class="w-full">
+                    </div>
+                </div>
+            </section>
+
+            <!-- Sección: Geometría del Óvalo -->
+            <section class="space-y-3">
+                <h2 class="text-[11px] font-semibold uppercase tracking-wider text-sky-400 border-b border-slate-800 pb-1">Dimensiones y Pared Trapezoidal</h2>
+                
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <div class="flex justify-between mb-1">
+                            <span class="text-slate-400">Largo X (mm)</span>
+                            <span id="val-length" class="text-slate-200 font-mono">45</span>
+                        </div>
+                        <input type="range" id="input-length" min="30" max="75" step="1" value="45" class="w-full">
+                    </div>
+                    <div>
+                        <div class="flex justify-between mb-1">
+                            <span class="text-slate-400">Ancho Y (mm)</span>
+                            <span id="val-width" class="text-slate-200 font-mono">25</span>
+                        </div>
+                        <input type="range" id="input-width" min="18" max="45" step="1" value="25" class="w-full">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <div class="flex justify-between mb-1">
+                            <span class="text-slate-400">Base plana (mm)</span>
+                            <span id="val-base-h" class="text-slate-200 font-mono">1.4</span>
+                        </div>
+                        <input type="range" id="input-base-h" min="1.0" max="4.0" step="0.2" value="1.4" class="w-full">
+                    </div>
+                    <div>
+                        <div class="flex justify-between mb-1">
+                            <span class="text-slate-400">Altura borde (mm)</span>
+                            <span id="val-rim-h" class="text-slate-200 font-mono">0.8</span>
+                        </div>
+                        <input type="range" id="input-rim-h" min="0.0" max="3.0" step="0.1" value="0.8" class="w-full">
+                    </div>
+                </div>
+
+                <!-- Croquis: base más ancha, arriba hasta 0.4 mm -->
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <div class="flex justify-between mb-1">
+                            <span class="text-slate-400">Base pared (mm)</span>
+                            <span id="val-rim-t-bottom" class="text-slate-200 font-mono">1.0</span>
+                        </div>
+                        <input type="range" id="input-rim-t-bottom" min="0.4" max="3.5" step="0.1" value="1.0" class="w-full">
+                    </div>
+                    <div>
+                        <div class="flex justify-between mb-1">
+                            <span class="text-slate-400">Arriba pared (mm)</span>
+                            <span id="val-rim-t-top" class="text-slate-200 font-mono">0.4</span>
+                        </div>
+                        <input type="range" id="input-rim-t-top" min="0.4" max="3.5" step="0.1" value="0.4" class="w-full">
+                    </div>
+                </div>
+
+                <div>
+                    <div class="flex justify-between mb-1">
+                        <span class="text-slate-400">Chaflán ext. elipses (mm)</span>
+                        <span id="val-outer-chamfer" class="text-slate-200 font-mono">0.4</span>
+                    </div>
+                    <input type="range" id="input-outer-chamfer" min="0.0" max="1.2" step="0.1" value="0.4" class="w-full">
+                </div>
+            </section>
+
+            <!-- Sección: Agujero para la Anilla -->
+            <section class="space-y-3">
+                <h2 class="text-[11px] font-semibold uppercase tracking-wider text-sky-400 border-b border-slate-800 pb-1">Agujero para la Anilla</h2>
+
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <div class="flex justify-between mb-1">
+                            <span class="text-slate-400">Diámetro (mm)</span>
+                            <span id="val-hole-d" class="text-slate-200 font-mono">3.5</span>
+                        </div>
+                        <input type="range" id="input-hole-d" min="2.0" max="6.0" step="0.1" value="3.5" class="w-full">
+                    </div>
+                    <div>
+                        <div class="flex justify-between mb-1">
+                            <span class="text-slate-400">Collarín (mm)</span>
+                            <span id="val-collar-t" class="text-slate-200 font-mono">1.0</span>
+                        </div>
+                        <input type="range" id="input-collar-t" min="0.4" max="3.0" step="0.1" value="1.0" class="w-full">
+                    </div>
+                </div>
+            </section>
+
+            <!-- Sección: Vista Previa y Resina -->
+            <section class="space-y-3">
+                <h2 class="text-[11px] font-semibold uppercase tracking-wider text-sky-400 border-b border-slate-800 pb-1">Vista Previa y Resina</h2>
+                
+                <!-- Paletas rápidas con tus 4 filamentos -->
+                <div>
+                    <label class="block text-slate-400 mb-1.5">Combinaciones rápidas (tus filamentos)</label>
+                    <div class="grid grid-cols-2 gap-1.5">
+                        <button type="button" data-preset="boutique"
+                            class="preset-btn flex items-center gap-1.5 bg-slate-950 hover:bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5 text-[10px] text-slate-200 transition">
+                            <span class="flex -space-x-1">
+                                <span class="w-3 h-3 rounded-full border border-slate-600" style="background:#6d5443"></span>
+                                <span class="w-3 h-3 rounded-full border border-slate-600" style="background:#18181b"></span>
+                                <span class="w-3 h-3 rounded-full border border-slate-600" style="background:#56b4e9"></span>
+                            </span>
+                            Marrón + Azul
+                        </button>
+                        <button type="button" data-preset="classic"
+                            class="preset-btn flex items-center gap-1.5 bg-slate-950 hover:bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5 text-[10px] text-slate-200 transition">
+                            <span class="flex -space-x-1">
+                                <span class="w-3 h-3 rounded-full border border-slate-600" style="background:#6d5443"></span>
+                                <span class="w-3 h-3 rounded-full border border-slate-600" style="background:#f8fafc"></span>
+                            </span>
+                            Marrón + Blanco
+                        </button>
+                        <button type="button" data-preset="summer"
+                            class="preset-btn flex items-center gap-1.5 bg-slate-950 hover:bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5 text-[10px] text-slate-200 transition">
+                            <span class="flex -space-x-1">
+                                <span class="w-3 h-3 rounded-full border border-slate-600" style="background:#56b4e9"></span>
+                                <span class="w-3 h-3 rounded-full border border-slate-600" style="background:#f8fafc"></span>
+                            </span>
+                            Azul + Blanco
+                        </button>
+                        <button type="button" data-preset="contrast"
+                            class="preset-btn flex items-center gap-1.5 bg-slate-950 hover:bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5 text-[10px] text-slate-200 transition">
+                            <span class="flex -space-x-1">
+                                <span class="w-3 h-3 rounded-full border border-slate-600" style="background:#18181b"></span>
+                                <span class="w-3 h-3 rounded-full border border-slate-600" style="background:#56b4e9"></span>
+                            </span>
+                            Negro + Azul
+                        </button>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-3 gap-2">
+                    <label class="flex flex-col items-center gap-1 bg-slate-950 border border-slate-800 rounded-lg p-1.5 cursor-pointer">
+                        <input type="color" id="input-color-body" value="#6d5443" class="w-6 h-6 rounded border-0 bg-transparent cursor-pointer">
+                        <span class="text-[10px] text-slate-300">Base</span>
+                    </label>
+                    <label class="flex flex-col items-center gap-1 bg-slate-950 border border-slate-800 rounded-lg p-1.5 cursor-pointer">
+                        <input type="color" id="input-color-rim" value="#18181b" class="w-6 h-6 rounded border-0 bg-transparent cursor-pointer">
+                        <span class="text-[10px] text-slate-300">Borde</span>
+                    </label>
+                    <label class="flex flex-col items-center gap-1 bg-slate-950 border border-slate-800 rounded-lg p-1.5 cursor-pointer">
+                        <input type="color" id="input-color-text" value="#56b4e9" class="w-6 h-6 rounded border-0 bg-transparent cursor-pointer">
+                        <span class="text-[10px] text-slate-300">Letras</span>
+                    </label>
+                </div>
+
+                <label class="flex items-center justify-between bg-slate-950 border border-slate-800 rounded-lg p-2.5 cursor-pointer hover:bg-slate-900 transition">
+                    <span class="font-medium text-slate-300">Anillo decorativo interior</span>
+                    <input type="checkbox" id="input-show-ring" class="w-4 h-4 accent-sky-400 rounded cursor-pointer">
+                </label>
+
+                <label class="flex items-center justify-between bg-sky-500/10 border border-sky-500/30 rounded-lg p-2.5 cursor-pointer hover:bg-sky-500/15 transition">
+                    <span class="font-medium text-sky-300 flex items-center gap-2">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z"></path></svg>
+                        Previsualizar Resina UV
+                    </span>
+                    <input type="checkbox" id="input-show-resin" checked class="w-4 h-4 accent-sky-400 rounded cursor-pointer">
+                </label>
+            </section>
+        </div>
+
+        <!-- Botones de Exportación STL -->
+        <footer class="p-4 border-t border-slate-800 bg-slate-850 space-y-2 shrink-0">
+            <div class="grid grid-cols-2 gap-2">
+                <button id="btn-export-body"
+                    class="flex items-center justify-center gap-1.5 bg-slate-800 hover:bg-slate-700 text-white font-medium text-xs py-2.5 px-3 rounded-lg border border-slate-600 transition active:scale-[0.98]">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
+                    Cuerpo.stl
+                </button>
+                <button id="btn-export-text"
+                    class="flex items-center justify-center gap-1.5 bg-rose-600 hover:bg-rose-500 text-white font-medium text-xs py-2.5 px-3 rounded-lg shadow-lg shadow-rose-900/30 transition active:scale-[0.98]">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
+                    Letras.stl
+                </button>
+            </div>
+            <button id="btn-export-all"
+                class="w-full flex items-center justify-center gap-1.5 bg-sky-600 hover:bg-sky-500 text-white font-semibold text-xs py-2 px-3 rounded-lg shadow-lg shadow-sky-900/30 transition active:scale-[0.98]">
+                Descargar Todo junto.stl (1 pieza)
+            </button>
+        </footer>
+    </aside>
+
+    <!-- Visor 3D Principal -->
+    <main class="relative flex-1 h-1/2 md:h-full bg-slate-950 overflow-hidden">
+        <div id="canvas-container" class="w-full h-full"></div>
+
+        <!-- Overlay informativo superior -->
+        <div class="absolute top-3 left-3 pointer-events-none flex flex-wrap gap-2">
+            <div class="bg-slate-900/80 backdrop-blur border border-slate-700/70 rounded-lg px-3 py-1.5 text-[11px] text-slate-300 shadow-lg flex items-center gap-3">
+                <span>Altura total: <strong id="stat-total-h" class="text-white font-mono">2.2 mm</strong></span>
+                <span class="text-slate-600">|</span>
+                <span>Pared: <strong id="stat-wall" class="text-sky-400 font-mono">1.0 → 0.4 mm</strong></span>
+            </div>
+        </div>
+
+        <!-- Botones rápidos de cámara -->
+        <div class="absolute bottom-3 right-3 flex gap-1.5">
+            <button id="btn-cam-top" class="bg-slate-900/80 hover:bg-slate-800 backdrop-blur border border-slate-700 text-slate-300 text-[11px] px-2.5 py-1.5 rounded-lg transition">Vista Superior</button>
+            <button id="btn-cam-iso" class="bg-slate-900/80 hover:bg-slate-800 backdrop-blur border border-slate-700 text-slate-300 text-[11px] px-2.5 py-1.5 rounded-lg transition">3D Isométrica</button>
+        </div>
+
+        <!-- Notificación flotante -->
+        <div id="toast" class="absolute top-3 right-3 bg-slate-800 border border-slate-600 text-white text-xs px-3.5 py-2 rounded-lg shadow-xl opacity-0 pointer-events-none transition-opacity duration-300">
+            Archivo exportado correctamente
+        </div>
+    </main>
+
+    <!-- Lógica 3D y Paramétrica -->
+    <script type="module">
+        import * as THREE from 'three';
+        import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+        import { STLExporter } from 'three/addons/exporters/STLExporter.js';
+
+        let container, scene, camera, renderer, controls;
+        let keychainGroup, bodyGroup, textGroup, resinMesh = null;
+        let activeFont = null;
+        const loadedFonts = {};
+        const exporter = new STLExporter();
+
+        const FONT_URLS = {
+            'Permanent Marker': 'vendor/fonts/permanent-marker.ttf',
+            'Pacifico': 'vendor/fonts/pacifico.ttf',
+            'Bangers': 'vendor/fonts/bangers.ttf',
+            'Montserrat Black': 'vendor/fonts/montserrat-black.ttf'
+        };
+
+        const params = {
+            text: 'MARÍA',
+            fontName: 'Permanent Marker',
+            textSize: 8.5,
+            textHeight: 0.4,
+            textX: -2.2,
+            textY: 0.0,
+            length: 45,
+            width: 25,
+            baseH: 1.4,
+            rimH: 0.8,
+            rimTBottom: 1.0,
+            rimTTop: 0.4,
+            outerChamfer: 0.4,
+            holeD: 3.5,
+            collarT: 1.0,
+            colorBody: '#6d5443',
+            colorRim: '#18181b',
+            colorText: '#56b4e9',
+            showRing: false,
+            showResin: true
+        };
+
+        function initScene() {
+            container = document.getElementById('canvas-container');
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x0b1120);
+
+            camera = new THREE.PerspectiveCamera(40, container.clientWidth / container.clientHeight, 0.1, 1000);
+            camera.position.set(0, -45, 45);
+            camera.up.set(0, 0, 1);
+
+            renderer = new THREE.WebGLRenderer({ antialias: true });
+            renderer.setSize(container.clientWidth, container.clientHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            container.appendChild(renderer.domElement);
+
+            controls = new OrbitControls(camera, renderer.domElement);
+            controls.enableDamping = true;
+            controls.dampingFactor = 0.08;
+            controls.target.set(0, 0, 1.5);
+
+            // Iluminación
+            const ambient = new THREE.AmbientLight(0xffffff, 0.7);
+            scene.add(ambient);
+
+            const dirLight = new THREE.DirectionalLight(0xffffff, 1.2);
+            dirLight.position.set(30, -40, 60);
+            dirLight.castShadow = true;
+            dirLight.shadow.mapSize.width = 2048;
+            dirLight.shadow.mapSize.height = 2048;
+            scene.add(dirLight);
+
+            const fillLight = new THREE.DirectionalLight(0x38bdf8, 0.4);
+            fillLight.position.set(-40, 30, 20);
+            scene.add(fillLight);
+
+            // Cuadrícula de cama (plano XY)
+            const grid = new THREE.GridHelper(120, 24, 0x334155, 0x1e293b);
+            grid.rotation.x = Math.PI / 2;
+            scene.add(grid);
+
+            // Grupos
+            keychainGroup = new THREE.Group();
+            bodyGroup = new THREE.Group();
+            textGroup = new THREE.Group();
+            keychainGroup.add(bodyGroup);
+            keychainGroup.add(textGroup);
+            scene.add(keychainGroup);
+
+            window.addEventListener('resize', onWindowResize);
+            animate();
+        }
+
+        function onWindowResize() {
+            camera.aspect = container.clientWidth / container.clientHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(container.clientWidth, container.clientHeight);
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+            controls.update();
+            renderer.render(scene, camera);
+        }
+
+        // --- UTILIDADES DE GEOMETRÍA ---
+
+        function createEllipseShape(rx, ry, segments = 96) {
+            const shape = new THREE.Shape();
+            for (let i = 0; i <= segments; i++) {
+                const a = (i / segments) * Math.PI * 2;
+                const x = Math.cos(a) * rx;
+                const y = Math.sin(a) * ry;
+                if (i === 0) shape.moveTo(x, y);
+                else shape.lineTo(x, y);
+            }
+            return shape;
+        }
+
+        function createEllipsePath(rx, ry, segments = 96, clockwise = true) {
+            const path = new THREE.Path();
+            for (let i = 0; i <= segments; i++) {
+                const t = clockwise ? -1 : 1;
+                const a = t * (i / segments) * Math.PI * 2;
+                const x = Math.cos(a) * rx;
+                const y = Math.sin(a) * ry;
+                if (i === 0) path.moveTo(x, y);
+                else path.lineTo(x, y);
+            }
+            return path;
+        }
+
+        /**
+         * Genera una pared ovalada trapezoidal con chaflán exterior superior opcional,
+         * manteniendo la línea perimetral plana en la parte superior para la resina UV.
+         */
+        function createTaperedOvalRimGeometry(rx, ry, tBottom, tTop, height, zStart, outerChamfer = 0, segments = 96) {
+            const positions = [];
+            const indices = [];
+
+            const cTop = Math.min(outerChamfer, Math.max(0, height - 0.1));
+            const rxOutTop = Math.max(1, rx - cTop);
+            const ryOutTop = Math.max(1, ry - cTop);
+
+            const rxInBot = Math.max(1, rx - tBottom);
+            const ryInBot = Math.max(1, ry - tBottom);
+            // Conservamos el grosor superior tTop desde el borde exterior achaflanado hacia dentro
+            const rxInTop = Math.max(1, rxOutTop - tTop);
+            const ryInTop = Math.max(1, ryOutTop - tTop);
+
+            // 5 anillos de vértices para soportar el chaflán exterior superior:
+            // 0: ext abajo, 1: inicio chaflán ext, 2: ext arriba, 3: int arriba, 4: int abajo
+            for (let i = 0; i < segments; i++) {
+                const a = (i / segments) * Math.PI * 2;
+                const c = Math.cos(a);
+                const s = Math.sin(a);
+
+                positions.push(c * rx, s * ry, zStart);                         // 0
+                positions.push(c * rx, s * ry, zStart + height - cTop);         // 1
+                positions.push(c * rxOutTop, s * ryOutTop, zStart + height);    // 2
+                positions.push(c * rxInTop, s * ryInTop, zStart + height);      // 3
+                positions.push(c * rxInBot, s * ryInBot, zStart);               // 4
+            }
+
+            const pushQuad = (a, b, c, d) => {
+                indices.push(a, b, c, a, c, d);
+            };
+
+            for (let i = 0; i < segments; i++) {
+                const next = (i + 1) % segments;
+                const b = i * 5;
+                const n = next * 5;
+
+                // Cara exterior (vertical hasta inicio del chaflán)
+                pushQuad(b + 0, n + 0, n + 1, b + 1);
+                // Chaflán exterior superior
+                pushQuad(b + 1, n + 1, n + 2, b + 2);
+                // Cara superior (línea perimetral plana de ancho tTop)
+                pushQuad(b + 2, n + 2, n + 3, b + 3);
+                // Cara interior (rampa inclinada hacia la resina)
+                pushQuad(b + 3, n + 3, n + 4, b + 4);
+                // Cara inferior (tapa de cierre manifold)
+                pushQuad(b + 4, n + 4, n + 0, b + 0);
+            }
+
+            const geo = new THREE.BufferGeometry();
+            geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+            geo.setIndex(indices);
+            geo.computeVertexNormals();
+            return geo;
+        }
+
+        /**
+         * Genera un collarín circular trapezoidal (agujero interior vertical, exterior inclinado)
+         * para que la anilla tenga el mismo acabado fino con chaflán que el borde exterior.
+         */
+        function createTaperedCollarGeometry(holeR, tBottom, tTop, height, zStart, segments = 64) {
+            const positions = [];
+            const indices = [];
+
+            const rOutBot = holeR + tBottom;
+            const rOutTop = holeR + tTop;
+
+            // 4 anillos de vértices:
+            // 0: exterior abajo, 1: exterior arriba, 2: interior arriba, 3: interior abajo
+            for (let i = 0; i < segments; i++) {
+                const a = (i / segments) * Math.PI * 2;
+                const c = Math.cos(a);
+                const s = Math.sin(a);
+
+                positions.push(c * rOutBot, s * rOutBot, zStart);         // 0
+                positions.push(c * rOutTop, s * rOutTop, zStart + height);// 1
+                positions.push(c * holeR, s * holeR, zStart + height);    // 2
+                positions.push(c * holeR, s * holeR, zStart);             // 3
+            }
+
+            const pushQuad = (a, b, c, d) => {
+                indices.push(a, b, c, a, c, d);
+            };
+
+            for (let i = 0; i < segments; i++) {
+                const next = (i + 1) % segments;
+                const b = i * 4;
+                const n = next * 4;
+
+                // Cara exterior (rampa inclinada hacia la resina)
+                pushQuad(b + 0, n + 0, n + 1, b + 1);
+                // Cara superior (plana, ancho tTop)
+                pushQuad(b + 1, n + 1, n + 2, b + 2);
+                // Cara interior (vertical del agujero)
+                pushQuad(b + 2, n + 2, n + 3, b + 3);
+                // Cara inferior (tapa de cierre manifold)
+                pushQuad(b + 3, n + 3, n + 0, b + 0);
+            }
+
+            const geo = new THREE.BufferGeometry();
+            geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+            geo.setIndex(indices);
+            geo.computeVertexNormals();
+            return geo;
+        }
+
+        // --- CONVERSIÓN DE TEXTO OPENTYPE A THREE.SHAPE CON DETECCIÓN DE AGUJEROS ---
+
+        function pointInPolygon(pt, poly) {
+            let inside = false;
+            for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+                const xi = poly[i].x, yi = poly[i].y;
+                const xj = poly[j].x, yj = poly[j].y;
+                const intersect = ((yi > pt.y) !== (yj > pt.y)) &&
+                    (pt.x < (xj - xi) * (pt.y - yi) / ((yj - yi) || 1e-9) + xi);
+                if (intersect) inside = !inside;
+            }
+            return inside;
+        }
+
+        function textToShapes(text, font, size) {
+            const path = font.getPath(text, 0, 0, size);
+            const subPaths = [];
+            let current = null;
+
+            for (const cmd of path.commands) {
+                if (cmd.type === 'M') {
+                    current = new THREE.Path();
+                    current.moveTo(cmd.x, -cmd.y);
+                    subPaths.push(current);
+                } else if (cmd.type === 'L' && current) {
+                    current.lineTo(cmd.x, -cmd.y);
+                } else if (cmd.type === 'Q' && current) {
+                    current.quadraticCurveTo(cmd.x1, -cmd.y1, cmd.x, -cmd.y);
+                } else if (cmd.type === 'C' && current) {
+                    current.bezierCurveTo(cmd.x1, -cmd.y1, cmd.x2, -cmd.y2, cmd.x, -cmd.y);
+                } else if (cmd.type === 'Z' && current) {
+                    current.closePath();
+                }
+            }
+
+            const items = subPaths.map(p => {
+                const pts = p.getPoints(16);
+                const area = THREE.ShapeUtils.area(pts);
+                return { path: p, pts, area: Math.abs(area), rawArea: area, isHole: false };
+            }).filter(it => it.pts.length >= 3 && it.area > 0.001);
+
+            items.sort((a, b) => b.area - a.area);
+
+            const shapes = [];
+            for (let i = 0; i < items.length; i++) {
+                const it = items[i];
+                let depth = 0;
+                let parent = null;
+                for (let j = 0; j < i; j++) {
+                    if (pointInPolygon(it.pts[0], items[j].pts)) {
+                        depth++;
+                        parent = items[j];
+                    }
+                }
+                if (depth % 2 === 1 && parent && !parent.isHole) {
+                    it.isHole = true;
+                    const hole = new THREE.Path();
+                    const pts = it.pts.slice();
+                    if (!THREE.ShapeUtils.isClockWise(pts)) pts.reverse();
+                    pts.forEach((p, idx) => idx === 0 ? hole.moveTo(p.x, p.y) : hole.lineTo(p.x, p.y));
+                    hole.closePath();
+                    if (parent.shapeRef) parent.shapeRef.holes.push(hole);
+                } else {
+                    const shape = new THREE.Shape();
+                    const pts = it.pts.slice();
+                    if (THREE.ShapeUtils.isClockWise(pts)) pts.reverse();
+                    pts.forEach((p, idx) => idx === 0 ? shape.moveTo(p.x, p.y) : shape.lineTo(p.x, p.y));
+                    shape.closePath();
+                    it.shapeRef = shape;
+                    shapes.push(shape);
+                }
+            }
+            return shapes;
+        }
+
+        function disposeGroup(group) {
+            while (group.children.length > 0) {
+                const child = group.children[0];
+                if (child.geometry) child.geometry.dispose();
+                if (child.material) {
+                    if (Array.isArray(child.material)) child.material.forEach(m => m.dispose());
+                    else child.material.dispose();
+                }
+                group.remove(child);
+            }
+        }
+
+        // --- RECONSTRUCCIÓN DEL MODELO 3D ---
+
+        function rebuildModel() {
+            disposeGroup(bodyGroup);
+            disposeGroup(textGroup);
+            if (resinMesh) {
+                if (resinMesh.geometry) resinMesh.geometry.dispose();
+                if (resinMesh.material) resinMesh.material.dispose();
+                keychainGroup.remove(resinMesh);
+                resinMesh = null;
+            }
+
+            const rx = params.length / 2;
+            const ry = params.width / 2;
+            const eps = 0.02; // Solapamiento para evitar caras coplanares
+            const holeR = params.holeD / 2;
+            const collarR = holeR + params.collarT;
+            const holeX = rx - params.rimTBottom - collarR + 0.35;
+
+            const bodyMat = new THREE.MeshStandardMaterial({
+                color: new THREE.Color(params.colorBody),
+                roughness: 0.45,
+                metalness: 0.1
+            });
+            const rimMat = new THREE.MeshStandardMaterial({
+                color: new THREE.Color(params.colorRim),
+                roughness: 0.45,
+                metalness: 0.1
+            });
+
+            // A) Base plana con chaflán inferior exterior opcional
+            const cBot = Math.min(params.outerChamfer, Math.max(0, params.baseH - 0.2));
+            if (cBot > 0.01) {
+                const baseLowerShape = createEllipseShape(rx - cBot, ry - cBot);
+                const holeLowerPath = new THREE.Path();
+                // El agujero inferior se abre +cBot para crear el chaflán en la entrada inferior
+                const holeRLow = holeR + cBot;
+                holeLowerPath.absarc(holeX, 0, holeRLow, 0, Math.PI * 2, true);
+                baseLowerShape.holes.push(holeLowerPath);
+
+                const baseLowerGeo = new THREE.ExtrudeGeometry(baseLowerShape, {
+                    depth: cBot + eps,
+                    bevelEnabled: false,
+                    curveSegments: 64
+                });
+                const baseLowerMesh = new THREE.Mesh(baseLowerGeo, bodyMat);
+                baseLowerMesh.castShadow = true;
+                baseLowerMesh.receiveShadow = true;
+                bodyGroup.add(baseLowerMesh);
+
+                // Faldón interior achaflanado para la entrada inferior del agujero
+                const holeChamferGeo = new THREE.BufferGeometry();
+                const hcPos = [];
+                const hcIdx = [];
+                const hcSegs = 64;
+                for (let i = 0; i < hcSegs; i++) {
+                    const a = (i / hcSegs) * Math.PI * 2;
+                    const c = Math.cos(a);
+                    const s = Math.sin(a);
+                    hcPos.push(holeX + c * holeRLow, s * holeRLow, 0);    // 0: borde abierto abajo
+                    hcPos.push(holeX + c * holeR, s * holeR, cBot);        // 1: radio nominal arriba
+                    hcPos.push(holeX + c * holeRLow, s * holeRLow, cBot);  // 2: cierre contra baseLower
+                }
+                for (let i = 0; i < hcSegs; i++) {
+                    const next = (i + 1) % hcSegs;
+                    const b = i * 3, n = next * 3;
+                    // Rampa interior (normal mirando hacia el centro del agujero)
+                    hcIdx.push(b + 0, b + 1, n + 1, b + 0, n + 1, n + 0);
+                    // Tapa superior horizontal
+                    hcIdx.push(b + 1, b + 2, n + 2, b + 1, n + 2, n + 1);
+                    // Pared exterior vertical (oculta dentro de baseLower)
+                    hcIdx.push(b + 2, b + 0, n + 0, b + 2, n + 0, n + 2);
+                }
+                holeChamferGeo.setAttribute('position', new THREE.Float32BufferAttribute(hcPos, 3));
+                holeChamferGeo.setIndex(hcIdx);
+                holeChamferGeo.computeVertexNormals();
+                const holeChamferMesh = new THREE.Mesh(holeChamferGeo, bodyMat);
+                holeChamferMesh.castShadow = true;
+                holeChamferMesh.receiveShadow = true;
+                bodyGroup.add(holeChamferMesh);
+
+                // Faldón achaflanado de z=0 (rx-cBot) a z=cBot (rx)
+                const botRimPositions = [];
+                const botRimIndices = [];
+                const segs = 96;
+                for (let i = 0; i < segs; i++) {
+                    const a = (i / segs) * Math.PI * 2;
+                    const c = Math.cos(a);
+                    const s = Math.sin(a);
+                    botRimPositions.push(c * (rx - cBot), s * (ry - cBot), 0); // 0: abajo
+                    botRimPositions.push(c * rx, s * ry, cBot);                // 1: arriba
+                    botRimPositions.push(c * (rx - cBot), s * (ry - cBot), cBot); // 2: int arriba
+                }
+                for (let i = 0; i < segs; i++) {
+                    const next = (i + 1) % segs;
+                    const b = i * 3, n = next * 3;
+                    botRimIndices.push(b + 0, n + 0, n + 1, b + 0, n + 1, b + 1);
+                    botRimIndices.push(b + 1, n + 1, n + 2, b + 1, n + 2, b + 2);
+                    botRimIndices.push(b + 2, n + 2, n + 0, b + 2, n + 0, b + 0);
+                }
+                const botRimGeo = new THREE.BufferGeometry();
+                botRimGeo.setAttribute('position', new THREE.Float32BufferAttribute(botRimPositions, 3));
+                botRimGeo.setIndex(botRimIndices);
+                botRimGeo.computeVertexNormals();
+                const botRimMesh = new THREE.Mesh(botRimGeo, bodyMat);
+                botRimMesh.castShadow = true;
+                botRimMesh.receiveShadow = true;
+                bodyGroup.add(botRimMesh);
+            }
+
+            const baseShape = createEllipseShape(rx, ry);
+            const holePath = new THREE.Path();
+            holePath.absarc(holeX, 0, holeR, 0, Math.PI * 2, true);
+            baseShape.holes.push(holePath);
+
+            const baseGeo = new THREE.ExtrudeGeometry(baseShape, {
+                depth: params.baseH - cBot,
+                bevelEnabled: false,
+                curveSegments: 64
+            });
+            baseGeo.translate(0, 0, cBot);
+            const baseMesh = new THREE.Mesh(baseGeo, bodyMat);
+            baseMesh.castShadow = true;
+            baseMesh.receiveShadow = true;
+            bodyGroup.add(baseMesh);
+
+            // B) Borde perimetral trapezoidal (chaflán exterior superior + rampa interior)
+            if (params.rimH > 0.01) {
+                const rimGeo = createTaperedOvalRimGeometry(
+                    rx, ry,
+                    params.rimTBottom,
+                    params.rimTTop,
+                    params.rimH + eps,
+                    params.baseH - eps,
+                    params.outerChamfer,
+                    96
+                );
+                const rimMesh = new THREE.Mesh(rimGeo, rimMat);
+                rimMesh.castShadow = true;
+                rimMesh.receiveShadow = true;
+                bodyGroup.add(rimMesh);
+
+                // C) Collarín protector del agujero con el mismo chaflán exterior
+                const collarTTop = Math.min(params.rimTTop, params.collarT);
+                const collarGeo = createTaperedCollarGeometry(
+                    holeR,
+                    params.collarT,
+                    collarTTop,
+                    params.rimH + eps,
+                    params.baseH - eps,
+                    64
+                );
+                collarGeo.translate(holeX, 0, 0);
+                const collarMesh = new THREE.Mesh(collarGeo, rimMat);
+                collarMesh.castShadow = true;
+                collarMesh.receiveShadow = true;
+                bodyGroup.add(collarMesh);
+            }
+
+            // C2) Anillo decorativo interior fino (opcional, se exporta con las letras para ir en 2º color)
+            if (params.showRing) {
+                const ringOuterRx = Math.max(2, rx - params.rimTBottom - 1.2);
+                const ringOuterRy = Math.max(2, ry - params.rimTBottom - 1.2);
+                const ringW = 0.5;
+                const ringInnerRx = ringOuterRx - ringW;
+                const ringInnerRy = ringOuterRy - ringW;
+                const clearR = collarR + 0.45; // Margen de seguridad alrededor del collarín de la anilla
+
+                const segs = 128;
+                const outerPts = [];
+                const innerPts = [];
+
+                // Recorremos el óvalo excluyendo el ángulo que choca con el collarín en el lado derecho (x > 0)
+                let startIdx = -1;
+                let endIdx = -1;
+                for (let i = 0; i <= segs; i++) {
+                    const a = (i / segs) * Math.PI * 2;
+                    const ox = Math.cos(a) * ringOuterRx;
+                    const oy = Math.sin(a) * ringOuterRy;
+                    const dist = Math.hypot(ox - holeX, oy);
+                    if (dist >= clearR) {
+                        if (startIdx === -1) startIdx = i;
+                        endIdx = i;
+                    }
+                }
+
+                // Ordenamos los puntos empezando justo después del collarín y terminando justo antes
+                const arcIndices = [];
+                for (let i = 0; i < segs; i++) {
+                    const a = (i / segs) * Math.PI * 2;
+                    const ox = Math.cos(a) * ringOuterRx;
+                    const oy = Math.sin(a) * ringOuterRy;
+                    if (Math.hypot(ox - holeX, oy) >= clearR) {
+                        arcIndices.push(i);
+                    }
+                }
+
+                if (arcIndices.length > 2) {
+                    const ringShape = new THREE.Shape();
+                    arcIndices.forEach((idx, k) => {
+                        const a = (idx / segs) * Math.PI * 2;
+                        const x = Math.cos(a) * ringOuterRx;
+                        const y = Math.sin(a) * ringOuterRy;
+                        if (k === 0) ringShape.moveTo(x, y);
+                        else ringShape.lineTo(x, y);
+                    });
+                    for (let k = arcIndices.length - 1; k >= 0; k--) {
+                        const idx = arcIndices[k];
+                        const a = (idx / segs) * Math.PI * 2;
+                        ringShape.lineTo(Math.cos(a) * ringInnerRx, Math.sin(a) * ringInnerRy);
+                    }
+                    ringShape.closePath();
+
+                    const ringGeo = new THREE.ExtrudeGeometry(ringShape, {
+                        depth: Math.min(0.25, params.textHeight),
+                        bevelEnabled: false,
+                        curveSegments: 96
+                    });
+                    ringGeo.translate(0, 0, params.baseH);
+                    const ringMat = new THREE.MeshStandardMaterial({
+                        color: new THREE.Color(params.colorText),
+                        roughness: 0.35,
+                        metalness: 0.1
+                    });
+                    const ringMesh = new THREE.Mesh(ringGeo, ringMat);
+                    ringMesh.castShadow = true;
+                    ringMesh.receiveShadow = true;
+                    textGroup.add(ringMesh);
+                }
+            }
+
+            // D) Texto 3D en relieve
+            if (activeFont && params.text.trim().length > 0) {
+                const textMat = new THREE.MeshStandardMaterial({
+                    color: new THREE.Color(params.colorText),
+                    roughness: 0.35,
+                    metalness: 0.1
+                });
+                const shapes = textToShapes(params.text, activeFont, params.textSize);
+                if (shapes.length > 0) {
+                    const textGeo = new THREE.ExtrudeGeometry(shapes, {
+                        depth: params.textHeight,
+                        bevelEnabled: false,
+                        curveSegments: 16
+                    });
+                    textGeo.computeBoundingBox();
+                    const bb = textGeo.boundingBox;
+                    const cx = (bb.max.x + bb.min.x) / 2;
+                    // Centrado óptico: compensa tanto tildes superiores (MARÍA) como colas descendentes (Myriam)
+                    const textH = bb.max.y - bb.min.y;
+                    const hasAccent = /[ÁÉÍÓÚÀÈÌÒÙÄËÏÖÜÑ]/.test(params.text);
+                    const hasDescender = /[gjpqy]/.test(params.text);
+                    let opticalBiasY = 0;
+                    if (hasAccent && !hasDescender) opticalBiasY = -textH * 0.06;
+                    else if (hasDescender && !hasAccent) opticalBiasY = textH * 0.14;
+                    const cy = (bb.max.y + bb.min.y) / 2 + opticalBiasY;
+                    textGeo.translate(-cx + params.textX, -cy + params.textY, params.baseH);
+
+                    const textMesh = new THREE.Mesh(textGeo, textMat);
+                    textMesh.castShadow = true;
+                    textMesh.receiveShadow = true;
+                    textGroup.add(textMesh);
+                }
+            }
+
+            // E) Previsualización visual de Resina UV
+            if (params.showResin && params.rimH > 0.05) {
+                const innerRx = Math.max(1, rx - params.rimTTop);
+                const innerRy = Math.max(1, ry - params.rimTTop);
+                const resinShape = createEllipseShape(innerRx + 0.02, innerRy + 0.02);
+                const resinHole = new THREE.Path();
+                resinHole.absarc(holeX, 0, collarR - 0.02, 0, Math.PI * 2, true);
+                resinShape.holes.push(resinHole);
+
+                const resinHeight = Math.max(0.08, params.rimH - 0.04);
+                const resinGeo = new THREE.ExtrudeGeometry(resinShape, {
+                    depth: resinHeight,
+                    bevelEnabled: false,
+                    curveSegments: 64
+                });
+                const resinMat = new THREE.MeshPhysicalMaterial({
+                    color: 0xe0f2fe,
+                    transparent: true,
+                    opacity: 0.38,
+                    roughness: 0.04,
+                    metalness: 0.0,
+                    transmission: 0.6,
+                    ior: 1.52,
+                    thickness: resinHeight,
+                    clearcoat: 1.0,
+                    clearcoatRoughness: 0.03,
+                    depthWrite: false
+                });
+                resinMesh = new THREE.Mesh(resinGeo, resinMat);
+                resinMesh.position.z = params.baseH + 0.02;
+                keychainGroup.add(resinMesh);
+            }
+
+            // Actualizar indicadores
+            document.getElementById('stat-total-h').textContent = (params.baseH + params.rimH).toFixed(1) + ' mm';
+            document.getElementById('stat-wall').textContent = `${params.rimTBottom.toFixed(1)} → ${params.rimTTop.toFixed(1)} mm`;
+        }
+
+        // --- CARGA DE FUENTES ---
+
+        function setFontStatus(text, ok = true) {
+            const el = document.getElementById('font-status');
+            el.textContent = text;
+            el.className = ok
+                ? 'text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20'
+                : 'text-[10px] px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-400 border border-amber-500/20';
+        }
+
+        function loadFontByName(name) {
+            if (loadedFonts[name]) {
+                activeFont = loadedFonts[name];
+                setFontStatus('Listo', true);
+                rebuildModel();
+                return;
+            }
+            const url = FONT_URLS[name];
+            if (!url) return;
+            setFontStatus('Cargando...', false);
+            opentype.load(url, (err, font) => {
+                if (err) {
+                    console.error('Error cargando fuente:', err);
+                    setFontStatus('Error fuente', false);
+                    rebuildModel();
+                    return;
+                }
+                loadedFonts[name] = font;
+                activeFont = font;
+                setFontStatus('Listo', true);
+                rebuildModel();
+            });
+        }
+
+        // --- EXPORTACIÓN STL ---
+
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            toast.textContent = msg;
+            toast.style.opacity = '1';
+            setTimeout(() => { toast.style.opacity = '0'; }, 2600);
+        }
+
+        function exportSTL(object3D, filename) {
+            const buffer = exporter.parse(object3D, { binary: true });
+            const blob = new Blob([buffer], { type: 'application/octet-stream' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = filename;
+            a.click();
+            URL.revokeObjectURL(url);
+            showToast(`Descargado: ${filename}`);
+        }
+
+        // --- ENLACE DE CONTROLES ---
+
+        function bindRange(id, valId, key, fmt = v => v.toFixed(1)) {
+            const input = document.getElementById(id);
+            const label = document.getElementById(valId);
+            if (!input || !label) return;
+            input.addEventListener('input', () => {
+                const v = parseFloat(input.value);
+                params[key] = v;
+                label.textContent = fmt(v);
+                rebuildModel();
+            });
+        }
+
+        function bindUI() {
+            document.getElementById('input-text').addEventListener('input', e => {
+                params.text = e.target.value;
+                rebuildModel();
+            });
+
+            document.getElementById('input-font').addEventListener('change', e => {
+                params.fontName = e.target.value;
+                loadFontByName(params.fontName);
+            });
+
+            document.getElementById('input-font-file').addEventListener('change', e => {
+                const file = e.target.files[0];
+                if (!file) return;
+                const reader = new FileReader();
+                reader.onload = ev => {
+                    try {
+                        const font = opentype.parse(ev.target.result);
+                        activeFont = font;
+                        setFontStatus('Fuente local', true);
+                        rebuildModel();
+                    } catch (err) {
+                        setFontStatus('Archivo inválido', false);
+                    }
+                };
+                reader.readAsArrayBuffer(file);
+            });
+
+            bindRange('input-text-size', 'val-text-size', 'textSize');
+            bindRange('input-text-height', 'val-text-height', 'textHeight');
+            bindRange('input-text-x', 'val-text-x', 'textX');
+            bindRange('input-text-y', 'val-text-y', 'textY');
+            bindRange('input-length', 'val-length', 'length', v => v.toFixed(0));
+            bindRange('input-width', 'val-width', 'width', v => v.toFixed(0));
+            bindRange('input-base-h', 'val-base-h', 'baseH');
+            bindRange('input-rim-h', 'val-rim-h', 'rimH');
+            bindRange('input-rim-t-bottom', 'val-rim-t-bottom', 'rimTBottom');
+            bindRange('input-rim-t-top', 'val-rim-t-top', 'rimTTop');
+            bindRange('input-outer-chamfer', 'val-outer-chamfer', 'outerChamfer');
+            bindRange('input-hole-d', 'val-hole-d', 'holeD');
+            bindRange('input-collar-t', 'val-collar-t', 'collarT');
+
+            document.getElementById('input-color-body').addEventListener('input', e => {
+                params.colorBody = e.target.value;
+                rebuildModel();
+            });
+            document.getElementById('input-color-rim').addEventListener('input', e => {
+                params.colorRim = e.target.value;
+                rebuildModel();
+            });
+            document.getElementById('input-color-text').addEventListener('input', e => {
+                params.colorText = e.target.value;
+                rebuildModel();
+            });
+            document.getElementById('input-show-ring').addEventListener('change', e => {
+                params.showRing = e.target.checked;
+                rebuildModel();
+            });
+            document.getElementById('input-show-resin').addEventListener('change', e => {
+                params.showResin = e.target.checked;
+                rebuildModel();
+            });
+
+            // Presets rápidos de color
+            const COLOR_PRESETS = {
+                boutique: { body: '#6d5443', rim: '#18181b', text: '#56b4e9' },
+                classic:  { body: '#6d5443', rim: '#6d5443', text: '#f8fafc' },
+                summer:   { body: '#56b4e9', rim: '#56b4e9', text: '#f8fafc' },
+                contrast: { body: '#18181b', rim: '#18181b', text: '#56b4e9' }
+            };
+            document.querySelectorAll('.preset-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const p = COLOR_PRESETS[btn.dataset.preset];
+                    if (!p) return;
+                    params.colorBody = p.body;
+                    params.colorRim = p.rim;
+                    params.colorText = p.text;
+                    document.getElementById('input-color-body').value = p.body;
+                    document.getElementById('input-color-rim').value = p.rim;
+                    document.getElementById('input-color-text').value = p.text;
+                    rebuildModel();
+                });
+            });
+            document.getElementById('input-show-resin').addEventListener('change', e => {
+                params.showResin = e.target.checked;
+                rebuildModel();
+            });
+
+            document.getElementById('btn-export-body').addEventListener('click', () => exportSTL(bodyGroup, 'Cuerpo.stl'));
+            document.getElementById('btn-export-text').addEventListener('click', () => exportSTL(textGroup, 'Letras.stl'));
+            document.getElementById('btn-export-all').addEventListener('click', () => {
+                const temp = new THREE.Group();
+                temp.add(bodyGroup.clone());
+                temp.add(textGroup.clone());
+                exportSTL(temp, 'Llavero_Completo.stl');
+            });
+
+            document.getElementById('btn-cam-top').addEventListener('click', () => {
+                camera.position.set(0, 0, 75);
+                controls.target.set(0, 0, 1);
+                controls.update();
+            });
+            document.getElementById('btn-cam-iso').addEventListener('click', () => {
+                camera.position.set(0, -45, 45);
+                controls.target.set(0, 0, 1.5);
+                controls.update();
+            });
+        }
+
+        // Inicio
+        initScene();
+        bindUI();
+        rebuildModel();
+        loadFontByName(params.fontName);
+    </script>
+</body>
+</html>

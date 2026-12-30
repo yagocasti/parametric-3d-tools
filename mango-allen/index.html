@@ -1,0 +1,1622 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Generador 3D — Mango en T para Llaves Allen</title>
+    <script src="vendor/tailwind.js"></script>
+    <style>
+        body { font-family: system-ui, sans-serif; background-color: #0b1120; color: #f1f5f9; }
+        .font-mono-tech { font-family: ui-monospace, monospace; }
+        input[type="range"] { accent-color: #38bdf8; }
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #0f172a; }
+        ::-webkit-scrollbar-thumb { background: #334155; border-radius: 9999px; }
+        ::-webkit-scrollbar-thumb:hover { background: #475569; }
+    </style>
+</head>
+<body class="h-screen w-screen overflow-hidden flex flex-col lg:flex-row bg-slate-950 text-slate-100 select-none">
+
+    <!-- Panel lateral de control -->
+    <aside class="w-full lg:w-[390px] xl:w-[420px] h-[48vh] lg:h-full min-h-0 bg-slate-900/95 border-b lg:border-b-0 lg:border-r border-slate-800 flex flex-col z-20 shrink-0">
+        <!-- Cabecera -->
+        <div class="px-4 py-3.5 border-b border-slate-800 flex items-center justify-between bg-slate-900 shrink-0">
+            <div class="flex items-center gap-2.5">
+                <div class="w-8 h-8 rounded-lg bg-sky-500/15 border border-sky-400/30 flex items-center justify-center text-sky-400 font-bold text-sm">
+                    T3D
+                </div>
+                <div>
+                    <h1 class="text-sm font-bold tracking-tight text-white">Mango en T · Llave Allen</h1>
+                    <p class="text-[11px] text-slate-400">ISO 2936 / DIN 911 · Sin soportes FDM</p>
+                </div>
+            </div>
+            <button id="btn-reset" class="text-xs px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition cursor-pointer">
+                Reiniciar
+            </button>
+        </div>
+
+        <!-- Contenido desplazable de parámetros -->
+        <div id="sidebar-scroll" class="flex-1 min-h-0 overflow-y-auto overscroll-contain p-4 space-y-5">
+
+            <!-- Indicadores rápidos de ingeniería -->
+            <div class="grid grid-cols-2 gap-2">
+                <div class="p-2.5 rounded-xl bg-slate-950/80 border border-slate-800">
+                    <div class="text-[10px] uppercase tracking-wider text-slate-400">Alcance libre punta</div>
+                    <div id="stat-reach" class="font-mono-tech text-sm font-semibold text-emerald-400 mt-0.5">-- mm</div>
+                </div>
+                <div class="p-2.5 rounded-xl bg-slate-950/80 border border-slate-800">
+                    <div class="text-[10px] uppercase tracking-wider text-slate-400">Pared vástago / núcleo</div>
+                    <div id="stat-wall" class="font-mono-tech text-sm font-semibold text-sky-400 mt-0.5">-- mm</div>
+                </div>
+            </div>
+
+            <!-- 1. Medidas de la Llave Allen -->
+            <section class="space-y-3">
+                <div class="flex items-center justify-between">
+                    <h2 class="text-xs font-semibold uppercase tracking-wider text-sky-400">1. Llave Allen (ISO 2936)</h2>
+                    <span class="text-[10px] text-slate-400">Distancia entre caras</span>
+                </div>
+
+                <div>
+                    <label for="select-iso" class="block text-xs text-slate-300 mb-1">Calibre normalizado rápido</label>
+                    <select id="select-iso" class="w-full rounded-xl bg-slate-800 border border-slate-700 text-xs text-white px-3 py-2 focus:outline-none focus:border-sky-400">
+                        <option value="custom">Personalizada (2.9 mm medida real)</option>
+                        <option value="1.5">1.5 mm (Largo 45 mm · Codo 14 mm)</option>
+                        <option value="2.0">2.0 mm (Largo 50 mm · Codo 16 mm)</option>
+                        <option value="2.5">2.5 mm (Largo 56 mm · Codo 18 mm)</option>
+                        <option value="3.0">3.0 mm (Largo 63 mm · Codo 20 mm)</option>
+                        <option value="4.0">4.0 mm (Largo 70 mm · Codo 25 mm)</option>
+                        <option value="5.0">5.0 mm (Largo 80 mm · Codo 28 mm)</option>
+                        <option value="6.0">6.0 mm (Largo 90 mm · Codo 32 mm)</option>
+                        <option value="8.0">8.0 mm (Largo 100 mm · Codo 36 mm)</option>
+                        <option value="10.0">10.0 mm (Largo 112 mm · Codo 40 mm)</option>
+                    </select>
+                </div>
+
+                <div class="p-3 rounded-xl bg-slate-800/60 border border-slate-700/70 space-y-3">
+                    <div>
+                        <div class="flex justify-between text-xs mb-1">
+                            <span class="text-slate-300">Calibre entre caras (s)</span>
+                            <span id="val-key-size" class="font-mono-tech font-semibold text-sky-300">2.90 mm</span>
+                        </div>
+                        <input id="range-key-size" type="range" min="1.0" max="10.0" step="0.05" value="2.9" class="w-full cursor-pointer">
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <div class="flex justify-between text-[11px] mb-1">
+                                <span class="text-slate-400">Brazo largo (L1)</span>
+                                <span id="val-long-arm" class="font-mono-tech text-slate-200">60 mm</span>
+                            </div>
+                            <input id="range-long-arm" type="range" min="35" max="130" step="1" value="60" class="w-full cursor-pointer">
+                        </div>
+                        <div>
+                            <div class="flex justify-between text-[11px] mb-1">
+                                <span class="text-slate-400">Codo corto (L2)</span>
+                                <span id="val-short-arm" class="font-mono-tech text-slate-200">20 mm</span>
+                            </div>
+                            <input id="range-short-arm" type="range" min="10" max="48" step="1" value="20" class="w-full cursor-pointer">
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <div class="flex justify-between text-[11px] mb-1">
+                                <span class="text-slate-400">Radio doblado</span>
+                                <span id="val-bend-r" class="font-mono-tech text-slate-200">3.0 mm</span>
+                            </div>
+                            <input id="range-bend-r" type="range" min="1.0" max="10.0" step="0.5" value="3.0" class="w-full cursor-pointer">
+                        </div>
+                        <div>
+                            <div class="flex justify-between text-[11px] mb-1">
+                                <span class="text-slate-400">Ángulo codo</span>
+                                <span id="val-elbow-angle" class="font-mono-tech text-slate-200">93.0°</span>
+                            </div>
+                            <input id="range-elbow-angle" type="range" min="88" max="110" step="0.5" value="93.0" class="w-full cursor-pointer">
+                        </div>
+                    </div>
+
+                    <div class="pt-1 border-t border-slate-700/60 flex items-center justify-between gap-3">
+                        <label for="input-label-text" class="text-[11px] text-slate-300">Nº grabado (medida nominal)</label>
+                        <input id="input-label-text" type="text" maxlength="5" value="3" placeholder="Ej: 3 o 2.5" class="w-24 rounded-lg bg-slate-900 border border-slate-700 font-mono-tech text-xs font-semibold text-fuchsia-300 px-2.5 py-1 text-center focus:outline-none focus:border-fuchsia-400">
+                    </div>
+                </div>
+            </section>
+
+            <!-- 2. Dimensiones del Mango en T y Capuchón -->
+            <section class="space-y-3">
+                <h2 class="text-xs font-semibold uppercase tracking-wider text-sky-400">2. Mango en T y Tuerca</h2>
+
+                <div>
+                    <label for="select-head-style" class="block text-xs text-slate-300 mb-1">Forma del cabezal en T</label>
+                    <select id="select-head-style" class="w-full rounded-xl bg-slate-800 border border-slate-700 text-xs text-white px-3 py-2 focus:outline-none focus:border-sky-400">
+                        <option value="petals">Pétalos + Cúpula continua (Boca abajo)</option>
+                        <option value="straight">Barra T recta clásica</option>
+                    </select>
+                </div>
+
+                <div class="p-3 rounded-xl bg-slate-800/60 border border-slate-700/70 space-y-3">
+                    <div>
+                        <div class="flex justify-between text-xs mb-1">
+                            <span class="text-slate-300">Longitud vástago / tuerca</span>
+                            <span id="val-stem-len" class="font-mono-tech font-semibold text-amber-300">22 mm</span>
+                        </div>
+                        <input id="range-stem-len" type="range" min="14" max="60" step="1" value="22" class="w-full cursor-pointer">
+                    </div>
+
+                    <div>
+                        <div class="flex justify-between text-xs mb-1">
+                            <span class="text-slate-300">Ancho total de la T (agarre)</span>
+                            <span id="val-right-wing" class="font-mono-tech font-semibold text-slate-200">40 mm</span>
+                        </div>
+                        <input id="range-right-wing" type="range" min="30" max="90" step="1" value="40" class="w-full cursor-pointer">
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <div class="flex justify-between text-[11px] mb-1">
+                                <span class="text-slate-400">Grosor travesaño T</span>
+                                <span id="val-t-thick" class="font-mono-tech text-slate-200">12.0 mm</span>
+                            </div>
+                            <input id="range-t-thick" type="range" min="9" max="24" step="0.5" value="12.0" class="w-full cursor-pointer">
+                        </div>
+                        <div>
+                            <div class="flex justify-between text-[11px] mb-1">
+                                <span class="text-slate-400">Diám. vástago</span>
+                                <span id="val-stem-d" class="font-mono-tech text-slate-200">12.0 mm</span>
+                            </div>
+                            <input id="range-stem-d" type="range" min="6.5" max="26" step="0.5" value="12.0" class="w-full cursor-pointer">
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 3. Tolerancias FDM y Rosca -->
+            <section class="space-y-3">
+                <h2 class="text-xs font-semibold uppercase tracking-wider text-sky-400">3. Tolerancias FDM (Rosca a derechas)</h2>
+
+                <div class="p-3 rounded-xl bg-slate-800/60 border border-slate-700/70 space-y-3">
+                    <div>
+                        <div class="flex justify-between text-[11px] mb-1">
+                            <span class="text-slate-400">Holgura encaje llave</span>
+                            <span id="val-key-tol" class="font-mono-tech text-slate-200">0.20 mm</span>
+                        </div>
+                        <input id="range-key-tol" type="range" min="0.10" max="0.65" step="0.05" value="0.20" class="w-full cursor-pointer">
+                    </div>
+                    <div>
+                        <div class="flex justify-between text-[11px] mb-1">
+                            <span class="text-slate-400">Holgura rosca</span>
+                            <span id="val-thread-tol" class="font-mono-tech text-slate-200">0.55 mm</span>
+                        </div>
+                        <input id="range-thread-tol" type="range" min="0.15" max="0.85" step="0.05" value="0.55" class="w-full cursor-pointer">
+                    </div>
+                </div>
+            </section>
+
+            <!-- 4. Exportación STL -->
+            <section class="space-y-2.5 pt-1 pb-4">
+                <h2 class="text-xs font-semibold uppercase tracking-wider text-emerald-400">4. Exportar STL para Laminador</h2>
+
+                <button id="btn-export-kit" class="w-full py-2.5 px-3 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-semibold text-xs transition shadow-lg shadow-sky-500/20 flex items-center justify-center gap-2 cursor-pointer">
+                    <span>Descargar Kit Completo Cama FDM (.stl)</span>
+                </button>
+
+                <div class="grid grid-cols-3 gap-2">
+                    <button id="btn-export-a" class="py-2 px-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] font-medium text-emerald-300 transition cursor-pointer">
+                        Mitad T · A
+                    </button>
+                    <button id="btn-export-b" class="py-2 px-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] font-medium text-amber-300 transition cursor-pointer">
+                        Mitad T · B
+                    </button>
+                    <button id="btn-export-cap" class="py-2 px-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] font-medium text-sky-300 transition cursor-pointer">
+                        Tuerca XY
+                    </button>
+                </div>
+
+                <button id="btn-export-num" class="w-full py-2 px-3 rounded-xl bg-fuchsia-500/15 hover:bg-fuchsia-500/25 border border-fuchsia-400/40 text-fuchsia-300 font-semibold text-xs transition flex items-center justify-center gap-2 cursor-pointer">
+                    <span>Descargar Modificador Número Multimaterial (.stl)</span>
+                </button>
+            </section>
+        </div>
+    </aside>
+
+    <!-- Visor 3D Interactivo -->
+    <main class="relative flex-1 min-h-0 h-[52vh] lg:h-full bg-slate-950 overflow-hidden" id="viewport-container">
+        <canvas id="canvas3d" class="w-full h-full block outline-none"></canvas>
+
+        <!-- Barra superior de modos de vista -->
+        <div class="absolute top-3 left-3 right-3 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+            <div class="flex items-center gap-1.5 bg-slate-900/90 backdrop-blur-md p-1.5 rounded-xl border border-slate-800 shadow-xl pointer-events-auto">
+                <button data-view="assembled" class="view-btn px-3 py-1.5 rounded-lg text-xs font-medium bg-sky-500 text-slate-950 transition cursor-pointer">
+                    Ensamblado
+                </button>
+                <button data-view="exploded" class="view-btn px-3 py-1.5 rounded-lg text-xs font-medium text-slate-300 hover:bg-slate-800 transition cursor-pointer">
+                    Vista Explosionada
+                </button>
+                <button data-view="bed" class="view-btn px-3 py-1.5 rounded-lg text-xs font-medium text-slate-300 hover:bg-slate-800 transition cursor-pointer">
+                    Cama FDM (Sin soportes)
+                </button>
+            </div>
+
+            <div class="flex items-center gap-2 bg-slate-900/90 backdrop-blur-md px-3 py-1.5 rounded-xl border border-slate-800 shadow-xl pointer-events-auto">
+                <label class="flex items-center gap-1.5 text-xs text-slate-300 cursor-pointer">
+                    <input id="chk-xray" type="checkbox" checked class="rounded accent-sky-400">
+                    <span>Rayos X</span>
+                </label>
+                <span class="text-slate-700">|</span>
+                <label class="flex items-center gap-1.5 text-xs text-slate-300 cursor-pointer">
+                    <input id="chk-key" type="checkbox" checked class="rounded accent-sky-400">
+                    <span>Llave Allen</span>
+                </label>
+            </div>
+        </div>
+
+        <!-- Leyenda inferior -->
+        <div class="absolute bottom-3 left-3 right-3 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+            <div class="flex flex-wrap items-center gap-3 bg-slate-900/85 backdrop-blur-md px-3 py-1.5 rounded-xl border border-slate-800 text-[11px] text-slate-300">
+                <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span> Mitad T · A</span>
+                <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span> Mitad T · B</span>
+                <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-sky-400"></span> Tuerca (Vertical XY)</span>
+            </div>
+            <div id="status-toast" class="hidden bg-emerald-500/95 text-slate-950 font-semibold text-xs px-3 py-1.5 rounded-xl shadow-lg">
+                STL exportado correctamente
+            </div>
+        </div>
+    </main>
+
+    <!-- Three.js + OrbitControls + STLExporter -->
+    <script src="vendor/three.min.js"></script>
+    <script src="vendor/OrbitControls.js"></script>
+    <script src="vendor/STLExporter.js"></script>
+
+    <script>
+        // =========================================================================
+        // 1. TABLA NORMALIZADA ISO 2936 / DIN 911 Y PARÁMETROS POR DEFECTO
+        // =========================================================================
+        const ISO_2936_PRESETS = {
+            '1.5':  { keySize: 1.5,  longArm: 45,  shortArm: 14, bendR: 2.0, stemLen: 18, tWidth: 28, tThick: 10.0, stemD: 8.5 },
+            '2.0':  { keySize: 2.0,  longArm: 50,  shortArm: 16, bendR: 2.5, stemLen: 20, tWidth: 32, tThick: 10.5, stemD: 9.0 },
+            '2.5':  { keySize: 2.5,  longArm: 56,  shortArm: 18, bendR: 2.8, stemLen: 21, tWidth: 36, tThick: 11.0, stemD: 10.0 },
+            '3.0':  { keySize: 3.0,  longArm: 63,  shortArm: 20, bendR: 3.2, stemLen: 22, tWidth: 40, tThick: 12.0, stemD: 12.0 },
+            '4.0':  { keySize: 4.0,  longArm: 70,  shortArm: 25, bendR: 4.2, stemLen: 25, tWidth: 48, tThick: 14.0, stemD: 15.0 },
+            '5.0':  { keySize: 5.0,  longArm: 80,  shortArm: 28, bendR: 5.2, stemLen: 28, tWidth: 52, tThick: 16.0, stemD: 17.0 },
+            '6.0':  { keySize: 6.0,  longArm: 90,  shortArm: 32, bendR: 6.2, stemLen: 30, tWidth: 56, tThick: 18.0, stemD: 19.0 },
+            '8.0':  { keySize: 8.0,  longArm: 100, shortArm: 36, bendR: 8.2, stemLen: 34, tWidth: 60, tThick: 21.0, stemD: 22.0 },
+            '10.0': { keySize: 10.0, longArm: 112, shortArm: 40, bendR: 10.2, stemLen: 38, tWidth: 64, tThick: 24.0, stemD: 25.0 }
+        };
+
+        const DEFAULT_PARAMS = {
+            keySize: 2.9,       // Distancia entre caras medida real (mm)
+            labelText: '3',     // Medida nominal grabada en el mango (ej. '3' o '2.5')
+            labelManual: false, // Si el usuario escribió manualmente un texto distinto
+            longArm: 60,        // Brazo largo L1 (mm)
+            shortArm: 20,       // Codo corto L2 (mm)
+            bendR: 3.0,         // Radio de curvatura del codo (mm)
+            elbowAngle: 93.0,   // Ángulo del codo (grados)
+            headStyle: 'petals',// 'petals' (3 lóbulos + cúpula) | 'straight' (barra T recta)
+            stemLen: 22,        // Longitud vástago roscado y capuchón (mm)
+            tWidth: 40,      // Ancho ala derecha de la T simétrico al codo (mm)
+            tThick: 12.0,       // Grosor/altura del travesaño superior de la T (mm)
+            stemD: 12.0,        // Diámetro exterior de cresta del vástago (mm)
+            pitch: 3.5,         // Paso de rosca trapezoidal (mm)
+            keyTol: 0.20,       // Holgura alojamiento llave Allen (mm)
+            threadTol: 0.55,    // Holgura radial rosca capuchón (mm)
+            viewMode: 'assembled',
+            xray: true,
+            showKey: true
+        };
+
+        let params = { ...DEFAULT_PARAMS };
+
+        // =========================================================================
+        // 2. TABLA DE MARCHING TETRAHEDRA PARA EXTRACCIÓN DE MALLAS MANIFOLD (SDF)
+        // =========================================================================
+        const TETRAHEDRA = [
+            [0, 5, 1, 6],
+            [0, 1, 2, 6],
+            [0, 2, 3, 6],
+            [0, 3, 7, 6],
+            [0, 7, 4, 6],
+            [0, 4, 5, 6]
+        ];
+
+        const TET_EDGES = [
+            [0, 1], [1, 2], [2, 0],
+            [0, 3], [1, 3], [2, 3]
+        ];
+
+        const RAW_TET_TRI_TABLE = [
+            [],
+            [0, 3, 2],
+            [0, 1, 4],
+            [1, 4, 2, 2, 4, 3],
+            [1, 2, 5],
+            [0, 3, 5, 0, 5, 1],
+            [0, 2, 5, 0, 5, 4],
+            [5, 4, 3],
+            [3, 4, 5],
+            [4, 5, 0, 5, 2, 0],
+            [1, 5, 0, 5, 3, 0],
+            [5, 2, 1],
+            [3, 4, 2, 2, 4, 1],
+            [4, 1, 0],
+            [2, 3, 0],
+            []
+        ];
+
+        const TET_TRI_TABLE = (() => {
+            const p = [
+                new THREE.Vector3(0, 0, 0),
+                new THREE.Vector3(1, 0, 0),
+                new THREE.Vector3(0, 1, 0),
+                new THREE.Vector3(0, 0, 1)
+            ];
+            const eA = new THREE.Vector3();
+            const eB = new THREE.Vector3();
+            const norm = new THREE.Vector3();
+            const outDir = new THREE.Vector3();
+
+            return RAW_TET_TRI_TABLE.map((tris, mask) => {
+                if (tris.length === 0) return [];
+                const val = [0, 1, 2, 3].map(v => (mask & (1 << v)) ? -1 : 1);
+                const edgeMid = TET_EDGES.map(([a, b]) => new THREE.Vector3().addVectors(p[a], p[b]).multiplyScalar(0.5));
+                outDir.set(0, 0, 0);
+                for (let v = 0; v < 4; v++) {
+                    if (val[v] > 0) outDir.add(p[v]);
+                    else outDir.sub(p[v]);
+                }
+                const fixed = [];
+                for (let t = 0; t < tris.length; t += 3) {
+                    const v0 = edgeMid[tris[t]];
+                    const v1 = edgeMid[tris[t + 1]];
+                    const v2 = edgeMid[tris[t + 2]];
+                    eA.subVectors(v1, v0);
+                    eB.subVectors(v2, v0);
+                    norm.crossVectors(eA, eB);
+                    if (norm.dot(outDir) < 0) {
+                        fixed.push(tris[t], tris[t + 2], tris[t + 1]);
+                    } else {
+                        fixed.push(tris[t], tris[t + 1], tris[t + 2]);
+                    }
+                }
+                return fixed;
+            });
+        })();
+
+        function extractIsoSurface(sdfFunc, bounds, resX, resY, resZ) {
+            const dx = (bounds.maxX - bounds.minX) / resX;
+            const dy = (bounds.maxY - bounds.minY) / resY;
+            const dz = (bounds.maxZ - bounds.minZ) / resZ;
+
+            const nx = resX + 1;
+            const ny = resY + 1;
+            const nz = resZ + 1;
+            const grid = new Float32Array(nx * ny * nz);
+
+            let ptr = 0;
+            for (let k = 0; k < nz; k++) {
+                const z = bounds.minZ + k * dz;
+                for (let j = 0; j < ny; j++) {
+                    const y = bounds.minY + j * dy;
+                    for (let i = 0; i < nx; i++) {
+                        const x = bounds.minX + i * dx;
+                        let val = sdfFunc(x, y, z);
+                        if (val === 0) val = 1e-6;
+                        grid[ptr++] = val;
+                    }
+                }
+            }
+
+            const vertCoords = [];
+            const edgeVertCache = new Map();
+
+            function getEdgeVertex(idxA, ax, ay, az, valA, idxB, bx, by, bz, valB) {
+                const lo = idxA < idxB ? idxA : idxB;
+                const hi = idxA < idxB ? idxB : idxA;
+                const key = lo * 268435456 + hi;
+                let vIdx = edgeVertCache.get(key);
+                if (vIdx === undefined) {
+                    const denom = valB - valA;
+                    const mu = Math.abs(denom) > 1e-12 ? Math.max(0, Math.min(1, -valA / denom)) : 0.5;
+                    vIdx = vertCoords.length / 3;
+                    vertCoords.push(
+                        ax + mu * (bx - ax),
+                        ay + mu * (by - ay),
+                        az + mu * (bz - az)
+                    );
+                    edgeVertCache.set(key, vIdx);
+                }
+                return vIdx;
+            }
+
+            const triIndices = [];
+            const cornerIdx = new Int32Array(8);
+            const cornerPos = [
+                new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(),
+                new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()
+            ];
+            const cornerVal = new Float32Array(8);
+            const tetCorner = new Int32Array(4);
+            const edgeVertIdx = new Int32Array(6);
+
+            const strideY = nx;
+            const strideZ = nx * ny;
+
+            for (let k = 0; k < resZ; k++) {
+                const z0 = bounds.minZ + k * dz;
+                const z1 = z0 + dz;
+                for (let j = 0; j < resY; j++) {
+                    const y0 = bounds.minY + j * dy;
+                    const y1 = y0 + dy;
+                    for (let i = 0; i < resX; i++) {
+                        const x0 = bounds.minX + i * dx;
+                        const x1 = x0 + dx;
+
+                        const base = i + j * strideY + k * strideZ;
+                        cornerIdx[0] = base;
+                        cornerIdx[1] = base + 1;
+                        cornerIdx[2] = base + 1 + strideY;
+                        cornerIdx[3] = base + strideY;
+                        cornerIdx[4] = base + strideZ;
+                        cornerIdx[5] = base + 1 + strideZ;
+                        cornerIdx[6] = base + 1 + strideY + strideZ;
+                        cornerIdx[7] = base + strideY + strideZ;
+
+                        let hasNeg = false, hasPos = false;
+                        for (let c = 0; c < 8; c++) {
+                            const v = grid[cornerIdx[c]];
+                            cornerVal[c] = v;
+                            if (v <= 0) hasNeg = true;
+                            else hasPos = true;
+                        }
+                        if (!hasNeg || !hasPos) continue;
+
+                        cornerPos[0].set(x0, y0, z0);
+                        cornerPos[1].set(x1, y0, z0);
+                        cornerPos[2].set(x1, y1, z0);
+                        cornerPos[3].set(x0, y1, z0);
+                        cornerPos[4].set(x0, y0, z1);
+                        cornerPos[5].set(x1, y0, z1);
+                        cornerPos[6].set(x1, y1, z1);
+                        cornerPos[7].set(x0, y1, z1);
+
+                        for (let t = 0; t < 6; t++) {
+                            const tet = TETRAHEDRA[t];
+                            let mask = 0;
+                            for (let v = 0; v < 4; v++) {
+                                const cIdx = tet[v];
+                                tetCorner[v] = cIdx;
+                                if (cornerVal[cIdx] <= 0) mask |= (1 << v);
+                            }
+
+                            const tris = TET_TRI_TABLE[mask];
+                            if (tris.length === 0) continue;
+
+                            for (let e = 0; e < 6; e++) {
+                                const vA = TET_EDGES[e][0];
+                                const vB = TET_EDGES[e][1];
+                                const cA = tetCorner[vA];
+                                const cB = tetCorner[vB];
+                                const valA = cornerVal[cA];
+                                const valB = cornerVal[cB];
+                                if ((valA <= 0) !== (valB <= 0)) {
+                                    const pA = cornerPos[cA];
+                                    const pB = cornerPos[cB];
+                                    edgeVertIdx[e] = getEdgeVertex(
+                                        cornerIdx[cA], pA.x, pA.y, pA.z, valA,
+                                        cornerIdx[cB], pB.x, pB.y, pB.z, valB
+                                    );
+                                }
+                            }
+
+                            for (let tr = 0; tr < tris.length; tr += 3) {
+                                const i0 = edgeVertIdx[tris[tr]];
+                                const i1 = edgeVertIdx[tris[tr + 1]];
+                                const i2 = edgeVertIdx[tris[tr + 2]];
+                                if (i0 === i1 || i1 === i2 || i0 === i2) continue;
+                                triIndices.push(i0, i1, i2);
+                            }
+                        }
+                    }
+                }
+            }
+
+            const uCount = vertCoords.length / 3;
+            const neighbors = Array.from({ length: uCount }, () => []);
+            for (let t = 0; t < triIndices.length; t += 3) {
+                const a = triIndices[t], b = triIndices[t + 1], c = triIndices[t + 2];
+                if (!neighbors[a].includes(b)) neighbors[a].push(b);
+                if (!neighbors[a].includes(c)) neighbors[a].push(c);
+                if (!neighbors[b].includes(a)) neighbors[b].push(a);
+                if (!neighbors[b].includes(c)) neighbors[b].push(c);
+                if (!neighbors[c].includes(a)) neighbors[c].push(a);
+                if (!neighbors[c].includes(b)) neighbors[c].push(b);
+            }
+
+            const current = new Float32Array(vertCoords);
+            const next = new Float32Array(uCount * 3);
+            const lambda = 0.24;
+            for (let u = 0; u < uCount; u++) {
+                const ui = u * 3;
+                const nb = neighbors[u];
+                if (nb.length === 0 || Math.abs(current[ui + 2]) < dz * 0.55) {
+                    next[ui] = current[ui];
+                    next[ui + 1] = current[ui + 1];
+                    next[ui + 2] = current[ui + 2];
+                    continue;
+                }
+                let sx = 0, sy = 0, sz = 0;
+                for (let n = 0; n < nb.length; n++) {
+                    const ni = nb[n] * 3;
+                    sx += current[ni];
+                    sy += current[ni + 1];
+                    sz += current[ni + 2];
+                }
+                const inv = 1 / nb.length;
+                next[ui] = current[ui] + lambda * (sx * inv - current[ui]);
+                next[ui + 1] = current[ui + 1] + lambda * (sy * inv - current[ui + 1]);
+                next[ui + 2] = current[ui + 2] + lambda * (sz * inv - current[ui + 2]);
+            }
+
+            const positions = new Float32Array(triIndices.length * 3);
+            for (let t = 0; t < triIndices.length; t++) {
+                const b = triIndices[t] * 3;
+                const p = t * 3;
+                positions[p] = next[b];
+                positions[p + 1] = next[b + 1];
+                positions[p + 2] = next[b + 2];
+            }
+
+            const geom = new THREE.BufferGeometry();
+            geom.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+            geom.computeVertexNormals();
+            return geom;
+        }
+
+        // =========================================================================
+        // 3. FUNCIONES DE DISTANCIA CON SIGNO (SDF) PARA LAS 3 PIEZAS
+        // =========================================================================
+        function sdRoundBox(px, py, pz, bx, by, bz, r) {
+            const qx = Math.abs(px) - bx + r;
+            const qy = Math.abs(py) - by + r;
+            const qz = Math.abs(pz) - bz + r;
+            const ox = Math.max(qx, 0);
+            const oy = Math.max(qy, 0);
+            const oz = Math.max(qz, 0);
+            return Math.sqrt(ox * ox + oy * oy + oz * oz) + Math.min(Math.max(qx, Math.max(qy, qz)), 0) - r;
+        }
+
+        function smin(a, b, k) {
+            const h = Math.max(k - Math.abs(a - b), 0.0) / k;
+            return Math.min(a, b) - h * h * k * 0.25;
+        }
+
+        // Rosca trapezoidal a derechas estándar (Y-up en Three.js: +theta = hélice dextrógira)
+        function threadTrapezoid(y, theta, pitch) {
+            const phase = ((y / pitch) + (theta / (Math.PI * 2))) % 1.0;
+            const u = phase < 0 ? phase + 1.0 : phase;
+            if (u < 0.24) return 1.0;
+            if (u < 0.44) return 1.0 - (u - 0.24) / 0.20;
+            if (u < 0.80) return 0.0;
+            return (u - 0.80) / 0.20;
+        }
+
+        // Hexágono regular con caras verticales paralelas (|u| <= apothem)
+        // y vértices en pico apuntando hacia el interior de cada mitad (±Z / v)
+        function sdHex2D(u, v, apothem) {
+            const au = Math.abs(u);
+            const av = Math.abs(v);
+            const dSide = au - apothem;
+            const dSlope = (au * 0.5 + av * 0.8660254) - apothem;
+            return Math.max(dSide, dSlope);
+        }
+
+        function computeDimensions() {
+            const s = params.keySize;
+            const keyApothem = (s + params.keyTol * 2) * 0.5;
+            const bendR = Math.max(params.bendR, keyApothem + 0.5);
+            const alpha = (params.elbowAngle - 90.0) * Math.PI / 180.0;
+            const straightArmLen = Math.max(2.0, params.shortArm - bendR);
+
+            // Centro de la punta del codo centrado exactamente a media altura del travesaño T
+            const tipY = params.tThick * 0.5;
+            const bendCy = tipY - straightArmLen * Math.sin(alpha) - bendR * Math.cos(alpha);
+            const bendCx = -bendR;
+            const tipX = bendCx - bendR * Math.sin(alpha) - straightArmLen * Math.cos(alpha);
+
+            // Agarre tipo destornillador: el ancho total de la T se regula
+            // aparte y se reparte simétrico. Con llaves grandes el codo puede
+            // sobrepasar un poco el ala en vez de obligar a una cruceta enorme.
+            const leftWing = Math.min(Math.abs(tipX), Math.max(16, params.tWidth * 0.5));
+            const rightWing = Math.max(14, params.tWidth - leftWing);
+            const tThick = params.tThick;
+
+            const stemLen = params.stemLen;
+            const stemMajorR = params.stemD * 0.5;
+            const threadDepth = Math.min(1.15, params.pitch * 0.32);
+            const stemMinorR = stemMajorR - threadDepth;
+
+            // Cortes planos laterales para apoyar cada mitad tumbada en cama sin soportes
+            const flatZ = stemMajorR * 0.74;
+
+            // Capuchón / tuerca exterior (envuelve todo el vástago)
+            const capInnerMajorR = stemMajorR + params.threadTol;
+            const capInnerMinorR = stemMinorR + params.threadTol;
+            const capWall = Math.max(2.6, s * 0.55);
+            const capOuterR = capInnerMajorR + capWall;
+
+            // Alcance libre de la punta inferior de la llave bajo el vástago
+            const keyBottomY = bendCy - (params.longArm - bendR);
+            const freeReach = Math.max(0, (-stemLen) - keyBottomY);
+
+            return {
+                s,
+                keyApothem,
+                bendR,
+                alpha,
+                straightArmLen,
+                bendCx,
+                bendCy,
+                tipX,
+                tipY,
+                leftWing,
+                rightWing,
+                tThick,
+                stemLen,
+                stemMajorR,
+                stemMinorR,
+                threadDepth,
+                flatZ,
+                capInnerMajorR,
+                capInnerMinorR,
+                capOuterR,
+                keyBottomY,
+                freeReach
+            };
+        }
+
+        // Canal interno en L con ángulo de codo ajustable y vértice del hexágono en ±Z
+        function sdAllenChannel3D(x, y, z, d) {
+            const a = d.keyApothem;
+
+            // 1. Tramo vertical (brazo largo hacia -Y desde bendCy)
+            const dVertHex = sdHex2D(x, z, a);
+            const dVertCap = y - d.bendCy;
+            const dVert = Math.max(dVertHex, dVertCap);
+
+            // 2. Codo inclinado (sale desde el final de la curva con ángulo alpha)
+            const rx = x - d.bendCx;
+            const ry = y - d.bendCy;
+            const ux = -Math.cos(d.alpha);
+            const uy = Math.sin(d.alpha);
+            const nx = Math.sin(d.alpha);
+            const ny = Math.cos(d.alpha);
+
+            const sAlong = rx * ux + ry * uy;
+            const sPerp = rx * nx + ry * ny - d.bendR;
+
+            const dArmHex = sdHex2D(sPerp, z, a);
+            const dArmStart = -sAlong;
+            const dArm = Math.max(dArmHex, dArmStart);
+
+            // 3. Curva toroidal de radio bendR en el sector angular [0, pi/2 + alpha]
+            const rTor = Math.sqrt(rx * rx + ry * ry);
+            const dCurvHex = sdHex2D(rTor - d.bendR, z, a);
+            let phi = Math.atan2(ry, rx);
+            if (phi < 0) phi += Math.PI * 2;
+            const phiEnd = Math.PI * 0.5 + d.alpha;
+            const dSector = Math.max(-phi, phi - phiEnd);
+            const dCurv = Math.max(dCurvHex, dSector * d.bendR);
+
+            return Math.min(dVert, Math.min(dArm, dCurv));
+        }
+
+        // SDF de una mitad en T (side = +1 para Mitad A en z >= 0, side = -1 para Mitad B en z <= 0)
+        function sdTHalf(x, y, z, d, side) {
+            const halfZ = d.flatZ;
+
+            // Diámetro superior de la tuerca para continuidad estética con la cúpula
+            const mouthInnerR = d.capInnerMajorR + 0.45;
+            const topNeckOuterR = mouthInnerR + 1.8;
+
+            let dBar;
+            if (params.headStyle === 'petals') {
+                // Perfil ergonómico de 3 lóbulos (alas izquierda/derecha + pétalo superior) + cúpula continua
+                const rPetal = d.tThick * 0.5;
+                const xLeftC = -(d.leftWing - rPetal);
+                const xRightC = (d.rightWing - rPetal);
+                const barCenterX = (xLeftC + xRightC) * 0.5;
+                const barHalfX = Math.max(0.1, (xRightC - xLeftC) * 0.5);
+
+                const qx = Math.abs(x - barCenterX) - barHalfX;
+                const qy = Math.abs(y - rPetal);
+                const dBase2D = Math.sqrt(Math.max(qx, 0) * Math.max(qx, 0) + Math.max(qy, 0) * Math.max(qy, 0))
+                                + Math.min(Math.max(qx, qy), 0) - rPetal;
+
+                const rTop = rPetal * 0.88;
+                const yTopC = rPetal + rTop * 1.24;
+                const dTop2D = Math.sqrt(x * x + (y - yTopC) * (y - yTopC)) - rTop;
+
+                const dPetal2D = smin(dBase2D, dTop2D, rPetal * 0.52);
+                const edgeR = 1.4;
+                const dSide = Math.max(dPetal2D, Math.abs(z) - (halfZ - edgeR));
+                const ox = Math.max(dPetal2D + edgeR, 0);
+                const oz = Math.max(Math.abs(z) - (halfZ - edgeR), 0);
+                dBar = Math.min(dSide, Math.sqrt(ox * ox + oz * oz) - edgeR);
+
+                // Cúpula abombada que continúa el diámetro superior de la tuerca hacia el cabezal
+                const rSphX = topNeckOuterR;
+                const rSphY = Math.max(topNeckOuterR * 1.12, d.tThick * 0.90);
+                const rSphZ = Math.max(halfZ + 2.0, topNeckOuterR);
+                const nx = x / rSphX;
+                const ny = y / rSphY;
+                const nz = z / rSphZ;
+                const ellipNorm = Math.sqrt(nx * nx + ny * ny + nz * nz);
+                const dCollar = (ellipNorm - 1.0) * Math.min(rSphX, rSphZ);
+                const dCollarClipped = Math.max(dCollar, -y);
+                dBar = smin(dBar, dCollarClipped, 2.0);
+            } else {
+                // Travesaño superior de la T clásico: desde x = -leftWing hasta x = +rightWing, y in [0, tThick]
+                const tCenterX = (d.rightWing - d.leftWing) * 0.5;
+                const tHalfW = (d.rightWing + d.leftWing) * 0.5;
+                dBar = sdRoundBox(
+                    x - tCenterX,
+                    y - d.tThick * 0.5,
+                    z,
+                    tHalfW,
+                    d.tThick * 0.5,
+                    halfZ,
+                    1.4
+                );
+            }
+
+            // Vástago vertical roscado: y in [-stemLen, 1.5]
+            const rCyl = Math.sqrt(x * x + z * z);
+            const theta = Math.atan2(z, x);
+            const prof = threadTrapezoid(y, theta, params.pitch);
+
+            // Entrada cónica (lead-in) en la punta inferior y desvanecimiento suave de hilos
+            const leadInLen = 4.5;
+            const distFromTip = y - (-d.stemLen);
+            const tipTaper = distFromTip < leadInLen ? Math.max(0, distFromTip / leadInLen) : 1.0;
+
+            const fadeBot = Math.min(1, Math.max(0, (y - (-d.stemLen + 1.5)) / 4.0));
+            const fadeTop = Math.min(1, Math.max(0, (-1.0 - y) / 2.2));
+            const threadFactor = fadeBot * fadeTop;
+
+            const nominalR = d.stemMinorR + d.threadDepth * prof * threadFactor;
+            const tipMaxR = d.stemMinorR - 0.55 + (nominalR - (d.stemMinorR - 0.55)) * tipTaper;
+            const targetR = Math.min(nominalR, tipMaxR);
+
+            const dCyl = rCyl - targetR;
+            const dFlats = Math.abs(z) - halfZ;
+            const dStemY = Math.max(y - 1.5, (-d.stemLen) - y);
+            const dStem = Math.max(Math.max(dCyl, dFlats), dStemY);
+
+            // Unión suave con acuerdo entre el vástago y el travesaño superior de la T
+            let dBody = smin(dBar, dStem, 2.2);
+
+            // Corte del plano de partición en Z = 0
+            const dSplit = side > 0 ? -z : z;
+            dBody = Math.max(dBody, dSplit);
+
+            // Sustracción del canal interno de la llave Allen
+            const dChannel = sdAllenChannel3D(x, y, z, d);
+            return Math.max(dBody, -dChannel);
+        }
+
+        // SDF de la tuerca/capuchón vertical (cuello cónico con anillo plano en cama y tapa inferior con paso de llave)
+        function sdThreadedCap(x, y, z, d) {
+            const bottomWall = 2.4;
+            const capTop = -0.3;
+            const capBot = -(d.stemLen + bottomWall);
+            const capMidY = (capTop + capBot) * 0.5;
+            const capHalfH = (capTop - capBot) * 0.5;
+
+            const r = Math.sqrt(x * x + z * z);
+            const theta = Math.atan2(z, x);
+
+            // Estrías ergonómicas suaves en el tramo cilíndrico central
+            const lobes = 16;
+            const fluteAmp = 0.42;
+            const distFromEnd = capHalfH - Math.abs(y - capMidY);
+            const taperLen = Math.min(10.5, capHalfH * 0.56);
+
+            // Anillo plano de apoyo en la base (1.8 mm de grosor) y cuerpo más ancho para marcar el cono exterior
+            const baseFlatWidth = 1.8;
+            const mouthInnerR = d.capInnerMajorR + 0.45;
+            const baseOuterR = mouthInnerR + baseFlatWidth;
+            const bodyOuterR = Math.max(d.capOuterR + 1.4, baseOuterR + 2.4);
+
+            let outerR;
+            if (distFromEnd < taperLen) {
+                const t = Math.max(0, distFromEnd / taperLen);
+                const flute = Math.cos(theta * lobes) * fluteAmp * t;
+                outerR = baseOuterR + (bodyOuterR - baseOuterR) * t + flute;
+            } else {
+                outerR = bodyOuterR + Math.cos(theta * lobes) * fluteAmp;
+            }
+
+            const dOuter = r - outerR;
+            const dCapY = Math.abs(y - capMidY) - capHalfH;
+            const dShell = Math.max(dOuter, dCapY);
+
+            // Rosca interna conjugada con entrada cónica superior y tapa inferior cerrada para la llave
+            const prof = threadTrapezoid(y, theta, params.pitch);
+            const distFromTop = capTop - y;
+            const threadFade = distFromTop < taperLen
+                ? Math.max(0, (distFromTop - 2.4) / Math.max(1.5, taperLen - 2.4))
+                : 1.0;
+
+            const threadInnerR = d.capInnerMinorR + d.threadDepth * prof * threadFade;
+            const chamferLen = Math.min(6.8, taperLen * 0.80);
+            let innerR = threadInnerR;
+            if (distFromTop < chamferLen) {
+                const ct = Math.max(0, distFromTop / chamferLen);
+                const chamferR = mouthInnerR - (mouthInnerR - d.capInnerMajorR) * ct;
+                innerR = Math.max(threadInnerR, chamferR);
+            }
+
+            // Tapa inferior (solo en los últimos 2.4 mm de abajo) con agujero redondo central para la llave y tope del vástago
+            const passHoleR = (d.keyApothem / 0.8660254) + 0.35;
+            const dThreadBore = Math.max(innerR - r, (capBot + bottomWall) - y);
+            const dKeyPass = Math.max(passHoleR - r, y - (capBot + bottomWall + 0.4));
+            const dCavity = Math.min(dThreadBore, dKeyPass);
+
+            return Math.max(dShell, dCavity);
+        }
+
+        // Geometría visual de la llave Allen física con vértices del hexágono en ±Z
+        function buildAllenKeyMeshGeometry(d) {
+            const apothem = d.s * 0.5;
+            const rCircum = apothem / 0.8660254;
+            const hexShape = new THREE.Shape();
+            for (let i = 0; i < 6; i++) {
+                const ang = (Math.PI / 6) + (i * Math.PI) / 3;
+                const px = Math.cos(ang) * rCircum;
+                const py = Math.sin(ang) * rCircum;
+                if (i === 0) hexShape.moveTo(px, py);
+                else hexShape.lineTo(px, py);
+            }
+            hexShape.closePath();
+
+            const pts = [];
+            pts.push(new THREE.Vector3(0, d.keyBottomY, 0));
+            pts.push(new THREE.Vector3(0, d.bendCy, 0));
+
+            const arcSteps = 14;
+            const phiEnd = Math.PI * 0.5 + d.alpha;
+            for (let i = 1; i <= arcSteps; i++) {
+                const phi = (i / arcSteps) * phiEnd;
+                pts.push(new THREE.Vector3(
+                    d.bendCx + Math.cos(phi) * d.bendR,
+                    d.bendCy + Math.sin(phi) * d.bendR,
+                    0
+                ));
+            }
+            pts.push(new THREE.Vector3(d.tipX, d.tipY, 0));
+
+            const curve = new THREE.CatmullRomCurve3(pts, false, 'centripetal', 0.1);
+            const extrudeGeom = new THREE.ExtrudeGeometry(hexShape, {
+                steps: 44,
+                bevelEnabled: false,
+                extrudePath: curve
+            });
+            extrudeGeom.computeVertexNormals();
+            return extrudeGeom;
+        }
+
+        // =========================================================================
+        // 4. ESCENA THREE.JS, CÁMARA, ILUMINACIÓN Y CONTROLES
+        // =========================================================================
+        const container = document.getElementById('viewport-container');
+        const canvas = document.getElementById('canvas3d');
+
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x070d19);
+
+        const camera = new THREE.PerspectiveCamera(38, 1, 0.5, 1000);
+        camera.position.set(58, 38, 86);
+
+        const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+
+        const controls = new THREE.OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.07;
+        controls.target.set(0, -8, 0);
+
+        const ambientLight = new THREE.AmbientLight(0xffffff, 0.65);
+        scene.add(ambientLight);
+
+        const dirLight1 = new THREE.DirectionalLight(0xffffff, 0.9);
+        dirLight1.position.set(60, 90, 70);
+        scene.add(dirLight1);
+
+        const dirLight2 = new THREE.DirectionalLight(0x7dd3fc, 0.45);
+        dirLight2.position.set(-70, -40, -60);
+        scene.add(dirLight2);
+
+        const gridHelper = new THREE.GridHelper(220, 22, 0x1e293b, 0x0f172a);
+        gridHelper.position.y = -55;
+        scene.add(gridHelper);
+
+        const matHalfA = new THREE.MeshPhysicalMaterial({
+            color: 0x34d399,
+            roughness: 0.35,
+            metalness: 0.05,
+            transparent: true,
+            opacity: 0.72,
+            depthWrite: false,
+            side: THREE.DoubleSide
+        });
+
+        const matHalfB = new THREE.MeshPhysicalMaterial({
+            color: 0xfbbf24,
+            roughness: 0.35,
+            metalness: 0.05,
+            transparent: true,
+            opacity: 0.72,
+            depthWrite: false,
+            side: THREE.DoubleSide
+        });
+
+        const matCap = new THREE.MeshPhysicalMaterial({
+            color: 0x38bdf8,
+            roughness: 0.3,
+            metalness: 0.08,
+            transparent: true,
+            opacity: 0.68,
+            depthWrite: false,
+            side: THREE.DoubleSide
+        });
+
+        const matKey = new THREE.MeshStandardMaterial({
+            color: 0x94a3b8,
+            roughness: 0.25,
+            metalness: 0.85
+        });
+
+        const matNum = new THREE.MeshStandardMaterial({
+            color: 0xe879f9,
+            roughness: 0.3,
+            metalness: 0.1
+        });
+
+        let meshHalfA = null;
+        let meshHalfB = null;
+        let meshCap = null;
+        let meshKey = null;
+        let meshNumA = null;
+        let meshNumB = null;
+
+        let geomHalfA = null;
+        let geomHalfB = null;
+        let geomCap = null;
+        let geomKey = null;
+        let geomNum = null;
+        let lastDims = null;
+
+        // =========================================================================
+        // 4B. GENERADOR DE GEOMETRÍA MANIFOLD PARA EL MODIFICADOR DE NÚMERO (2 CIFRAS / DECIMAL)
+        // =========================================================================
+        const GLYPH_STROKES = {
+            '0': [[[0.18,0],[0.82,0]], [[0.82,0],[1,0.22]], [[1,0.22],[1,1.78]], [[1,1.78],[0.82,2]], [[0.82,2],[0.18,2]], [[0.18,2],[0,1.78]], [[0,1.78],[0,0.22]], [[0,0.22],[0.18,0]]],
+            '1': [[[0.55,0],[0.55,2]], [[0.22,1.62],[0.55,2]], [[0.25,0],[0.85,0]]],
+            '2': [[[0,1.75],[0.2,2]], [[0.2,2],[0.82,2]], [[0.82,2],[1,1.75]], [[1,1.75],[1,1.32]], [[1,1.32],[0,0.22]], [[0,0.22],[0,0]], [[0,0],[1,0]]],
+            '3': [[[0,1.78],[0.2,2]], [[0.2,2],[0.82,2]], [[0.82,2],[1,1.78]], [[1,1.78],[1,1.22]], [[1,1.22],[0.8,1.04]], [[0.8,1.04],[0.32,1.04]], [[0.8,1.04],[1,0.84]], [[1,0.84],[1,0.22]], [[1,0.22],[0.82,0]], [[0.82,0],[0.2,0]], [[0.2,0],[0,0.22]]],
+            '4': [[[0.78,0],[0.78,2]], [[0.78,2],[0,0.68]], [[0,0.68],[1,0.68]]],
+            '5': [[[0.95,2],[0.08,2]], [[0.08,2],[0.05,1.15]], [[0.05,1.15],[0.8,1.15]], [[0.8,1.15],[1,0.92]], [[1,0.92],[1,0.22]], [[1,0.22],[0.8,0]], [[0.8,0],[0.18,0]], [[0.18,0],[0,0.22]]],
+            '6': [[[0.88,1.82],[0.68,2]], [[0.68,2],[0.22,2]], [[0.22,2],[0,1.72]], [[0,1.72],[0,0.24]], [[0,0.24],[0.2,0]], [[0.2,0],[0.82,0]], [[0.82,0],[1,0.24]], [[1,0.24],[1,0.85]], [[1,0.85],[0.8,1.06]], [[0.8,1.06],[0,1.06]]],
+            '7': [[[0,2],[1,2]], [[1,2],[0.35,0]]],
+            '8': [[[0.2,1.05],[0,1.25]], [[0,1.25],[0,1.78]], [[0,1.78],[0.2,2]], [[0.2,2],[0.8,2]], [[0.8,2],[1,1.78]], [[1,1.78],[1,1.25]], [[1,1.25],[0.8,1.05]], [[0.8,1.05],[0.2,1.05]], [[0.2,1.05],[0,0.82]], [[0,0.82],[0,0.22]], [[0,0.22],[0.2,0]], [[0.2,0],[0.8,0]], [[0.8,0],[1,0.22]], [[1,0.22],[1,0.82]], [[1,0.82],[0.8,1.05]]],
+            '9': [[[1,0.96],[0.2,0.96]], [[0.2,0.96],[0,1.18]], [[0,1.18],[0,1.78]], [[0,1.78],[0.2,2]], [[0.2,2],[0.82,2]], [[0.82,2],[1,1.78]], [[1,1.78],[1,0.26]], [[1,0.26],[0.78,0]], [[0.78,0],[0.15,0]]],
+            '.': [[[0.46,0.06],[0.54,0.06]], [[0.5,0.02],[0.5,0.1]]]
+        };
+
+        function buildNumberModifierGeometry(d) {
+            const fallbackStr = Number.isInteger(params.keySize)
+                ? String(params.keySize)
+                : params.keySize.toFixed(1).replace(/\.0$/, '');
+            const rawStr = (params.labelText || '').trim() || fallbackStr;
+
+            const chars = rawStr.split('');
+            const charW = 2.3;
+            const charH = 3.8;
+            const dotW = 0.85;
+            const gap = 0.82;
+            const strokeR = 0.33;
+            const depth = 0.60;
+
+            const widths = chars.map(c => (c === '.' ? dotW : charW));
+            const totalW = widths.reduce((acc, w) => acc + w, 0) + gap * Math.max(0, chars.length - 1);
+
+            const segments = [];
+            let cursorX = -totalW * 0.5;
+            const baseY = -charH * 0.5;
+
+            chars.forEach((ch, idx) => {
+                const w = widths[idx];
+                const strokes = GLYPH_STROKES[ch] || [];
+                strokes.forEach(([[x0, y0], [x1, y1]]) => {
+                    segments.push([
+                        cursorX + x0 * w,
+                        baseY + y0 * (charH * 0.5),
+                        cursorX + x1 * w,
+                        baseY + y1 * (charH * 0.5)
+                    ]);
+                });
+                cursorX += w + gap;
+            });
+
+            // Auto-escalado para que entre limpio en el ala plana del codo sin tocar la cúpula ni bordes
+            const topNeckOuterR = d.capInnerMajorR + 0.45 + 1.8;
+            const domeStartX = params.headStyle === 'petals' ? -(topNeckOuterR * 0.90) : -1.8;
+            const wingEndX = -(d.leftWing - 1.5);
+            const wingFlatLen = Math.max(4.8, Math.abs(wingEndX - domeStartX) - 1.0);
+            const wingFlatH = Math.max(4.5, d.tThick - 3.6);
+            const scale = Math.min(1.0, wingFlatLen / totalW, wingFlatH / charH);
+
+            const halfW = (totalW * scale) * 0.5 + strokeR + 0.5;
+            const halfH = (charH * scale) * 0.5 + strokeR + 0.5;
+
+            const bounds = {
+                minX: -halfW,
+                maxX: halfW,
+                minY: -halfH,
+                maxY: halfH,
+                minZ: -0.18,
+                maxZ: depth + 0.18
+            };
+
+            const step = 0.16;
+            const rx = Math.max(22, Math.round((bounds.maxX - bounds.minX) / step));
+            const ry = Math.max(22, Math.round((bounds.maxY - bounds.minY) / step));
+            const rz = 6;
+
+            return extractIsoSurface((x, y, z) => {
+                const sx = x / scale;
+                const sy = y / scale;
+                let minDist2D = 1e6;
+                for (let i = 0; i < segments.length; i++) {
+                    const [ax, ay, bx, by] = segments[i];
+                    const vx = bx - ax;
+                    const vy = by - ay;
+                    const wx = sx - ax;
+                    const wy = sy - ay;
+                    const lenSq = vx * vx + vy * vy;
+                    const t = lenSq > 1e-8 ? Math.max(0, Math.min(1, (wx * vx + wy * vy) / lenSq)) : 0;
+                    const px = ax + t * vx;
+                    const py = ay + t * vy;
+                    const dist = Math.sqrt((sx - px) * (sx - px) + (sy - py) * (sy - py));
+                    if (dist < minDist2D) minDist2D = dist;
+                }
+                const d2D = (minDist2D * scale) - strokeR * Math.min(1, scale * 1.06);
+                const dZ = Math.max(-z, z - depth);
+                return Math.max(d2D, dZ);
+            }, bounds, rx, ry, rz);
+        }
+
+        function getNumberPlacementOnHead(d) {
+            // Centrado exactamente en el punto medio de la zona plana entre la cúpula y el borde del ala
+            const topNeckOuterR = d.capInnerMajorR + 0.45 + 1.8;
+            const domeStartX = params.headStyle === 'petals' ? -(topNeckOuterR * 0.90) : -1.8;
+            const wingEndX = -(d.leftWing - 1.5);
+            const centerX = (domeStartX + wingEndX) * 0.5;
+            return { x: centerX, y: d.tThick * 0.5 };
+        }
+
+        function updateMaterialMode() {
+            const isXray = params.xray && params.viewMode !== 'bed';
+            [matHalfA, matHalfB, matCap].forEach((mat, idx) => {
+                mat.transparent = isXray;
+                mat.opacity = isXray ? (idx === 2 ? 0.66 : 0.72) : 1.0;
+                mat.depthWrite = !isXray;
+                mat.needsUpdate = true;
+            });
+            if (meshKey) {
+                meshKey.visible = params.showKey && params.viewMode !== 'bed';
+            }
+            if (meshNumA && meshNumB) {
+                meshNumA.visible = params.viewMode === 'bed';
+                meshNumB.visible = params.viewMode === 'bed';
+            }
+        }
+
+        function applyViewLayout() {
+            if (!meshHalfA || !meshHalfB || !meshCap || !lastDims) return;
+            const d = lastDims;
+
+            meshHalfA.rotation.set(0, 0, 0);
+            meshHalfB.rotation.set(0, 0, 0);
+            meshCap.rotation.set(0, 0, 0);
+            meshHalfA.position.set(0, 0, 0);
+            meshHalfB.position.set(0, 0, 0);
+            meshCap.position.set(0, 0, 0);
+            if (meshKey) {
+                meshKey.position.set(0, 0, 0);
+                meshKey.rotation.set(0, 0, 0);
+            }
+
+            if (params.viewMode === 'assembled') {
+                gridHelper.position.y = Math.min(d.keyBottomY - 6, -d.stemLen - 8);
+                controls.target.set(0, (d.tThick - d.stemLen) * 0.45, 0);
+            } else if (params.viewMode === 'exploded') {
+                meshHalfA.position.set(0, 0, 14);
+                meshHalfB.position.set(0, 0, -14);
+                meshCap.position.set(0, -18, 0);
+                gridHelper.position.y = Math.min(d.keyBottomY - 12, -d.stemLen - 26);
+                controls.target.set(0, -10, 0);
+            } else if (params.viewMode === 'bed') {
+                const bedY = 0;
+                gridHelper.position.y = bedY;
+                const numPos = getNumberPlacementOnHead(d);
+
+                // Disposición en triángulo: dos mitades T abajo (izq/der) y la tuerca en el vértice superior
+                const totalWingSpan = d.leftWing + d.rightWing;
+                const gapX = 14;
+                const posAX = -(totalWingSpan * 0.5 + gapX * 0.5);
+                const posBX = +(totalWingSpan * 0.5 + gapX * 0.5);
+                const posZBase = 8;
+
+                if (params.headStyle === 'petals') {
+                    // Pétalos + cúpula: apoyar boca abajo sobre la cara plana Z=0, ambas con vástago hacia abajo (+Z en visor)
+                    meshHalfA.rotation.set(-Math.PI / 2, 0, 0);
+                    meshHalfA.position.set(posAX, bedY, posZBase);
+
+                    meshHalfB.rotation.set(Math.PI / 2, 0, Math.PI);
+                    meshHalfB.position.set(posBX, bedY, posZBase);
+
+                    // Modificadores de número en el ala del codo, ambos orientados en la misma dirección de lectura
+                    if (meshNumA && meshNumB) {
+                        const topSurfaceY = bedY + d.flatZ - 0.52;
+                        meshNumA.rotation.set(-Math.PI / 2, 0, 0);
+                        meshNumA.position.set(posAX + numPos.x, topSurfaceY, posZBase - numPos.y);
+
+                        meshNumB.rotation.set(-Math.PI / 2, 0, 0);
+                        meshNumB.position.set(posBX - numPos.x, topSurfaceY, posZBase - numPos.y);
+                    }
+                } else {
+                    // Barra T recta clásica: apoyar sobre cara exterior plana, ambas con vástago hacia abajo
+                    meshHalfA.rotation.set(Math.PI / 2, 0, Math.PI);
+                    meshHalfA.position.set(posAX, bedY + d.flatZ, posZBase);
+
+                    meshHalfB.rotation.set(-Math.PI / 2, 0, 0);
+                    meshHalfB.position.set(posBX, bedY + d.flatZ, posZBase);
+
+                    if (meshNumA && meshNumB) {
+                        const topSurfaceY = bedY + d.flatZ - 0.52;
+                        meshNumA.rotation.set(-Math.PI / 2, 0, 0);
+                        meshNumA.position.set(posAX - numPos.x, topSurfaceY, posZBase - numPos.y);
+
+                        meshNumB.rotation.set(-Math.PI / 2, 0, 0);
+                        meshNumB.position.set(posBX + numPos.x, topSurfaceY, posZBase - numPos.y);
+                    }
+                }
+
+                // Tuerca de pie en el vértice superior del triángulo, centrada entre ambos tornillos
+                const capBot = -(d.stemLen + 2.4);
+                const topHeadSpan = params.headStyle === 'petals' ? d.tThick * 1.45 : d.tThick;
+                const capBedZ = posZBase - topHeadSpan - d.capOuterR - 14;
+                meshCap.position.set(0, bedY - capBot, capBedZ);
+
+                controls.target.set(0, 6, 0);
+            }
+
+            updateMaterialMode();
+            controls.update();
+        }
+
+        function rebuildScene() {
+            const d = computeDimensions();
+            lastDims = d;
+
+            document.getElementById('stat-reach').textContent = `${d.freeReach.toFixed(1)} mm`;
+            const wallThickness = d.stemMinorR - d.keyApothem;
+            document.getElementById('stat-wall').textContent = `${Math.max(0, wallThickness).toFixed(1)} mm`;
+
+            const rPetal = d.tThick * 0.5;
+            const maxHeadY = params.headStyle === 'petals'
+                ? (rPetal + (rPetal * 0.88) * 2.24 + 1.5)
+                : (d.tThick + 1.5);
+            const topNeckOuterR = d.capInnerMajorR + 0.45 + 1.8;
+            const maxHalfZ = params.headStyle === 'petals'
+                ? Math.max(d.flatZ, topNeckOuterR) + 1.2
+                : (d.flatZ + 1.2);
+
+            const boundsT = {
+                minX: -d.leftWing - 1.5,
+                maxX: d.rightWing + 1.5,
+                minY: -d.stemLen - 1.5,
+                maxY: maxHeadY,
+                minZ: -maxHalfZ,
+                maxZ: maxHalfZ
+            };
+
+            const boundsCap = {
+                minX: -(d.capOuterR + 3.0),
+                maxX: (d.capOuterR + 3.0),
+                minY: -(d.stemLen + 3.6),
+                maxY: 0.6,
+                minZ: -(d.capOuterR + 3.0),
+                maxZ: (d.capOuterR + 3.0)
+            };
+
+            const voxelStep = 0.34;
+            const resTX = Math.min(160, Math.max(75, Math.round((boundsT.maxX - boundsT.minX) / voxelStep)));
+            const resTY = Math.min(160, Math.max(75, Math.round((boundsT.maxY - boundsT.minY) / voxelStep)));
+            const resTZ = Math.min(84,  Math.max(38, Math.round((boundsT.maxZ - boundsT.minZ) / voxelStep)));
+
+            const resCX = Math.min(115, Math.max(58, Math.round((boundsCap.maxX - boundsCap.minX) / voxelStep)));
+            const resCY = Math.min(135, Math.max(66, Math.round((boundsCap.maxY - boundsCap.minY) / voxelStep)));
+            const resCZ = resCX;
+
+            const boundsA = { ...boundsT, minZ: -0.6 };
+            const boundsB = { ...boundsT, maxZ: 0.6 };
+            const resZHalf = Math.max(24, Math.round(resTZ * 0.55));
+
+            if (geomHalfA) geomHalfA.dispose();
+            if (geomHalfB) geomHalfB.dispose();
+            if (geomCap) geomCap.dispose();
+            if (geomKey) geomKey.dispose();
+            if (geomNum) geomNum.dispose();
+
+            geomHalfA = extractIsoSurface((x, y, z) => sdTHalf(x, y, z, d, +1), boundsA, resTX, resTY, resZHalf);
+            geomHalfB = extractIsoSurface((x, y, z) => sdTHalf(x, y, z, d, -1), boundsB, resTX, resTY, resZHalf);
+            geomCap = extractIsoSurface((x, y, z) => sdThreadedCap(x, y, z, d), boundsCap, resCX, resCY, resCZ);
+            geomKey = buildAllenKeyMeshGeometry(d);
+            geomNum = buildNumberModifierGeometry(d);
+
+            if (!meshHalfA) {
+                meshHalfA = new THREE.Mesh(geomHalfA, matHalfA);
+                meshHalfB = new THREE.Mesh(geomHalfB, matHalfB);
+                meshCap = new THREE.Mesh(geomCap, matCap);
+                meshKey = new THREE.Mesh(geomKey, matKey);
+                meshNumA = new THREE.Mesh(geomNum, matNum);
+                meshNumB = new THREE.Mesh(geomNum, matNum);
+                scene.add(meshHalfA, meshHalfB, meshCap, meshKey, meshNumA, meshNumB);
+            } else {
+                meshHalfA.geometry = geomHalfA;
+                meshHalfB.geometry = geomHalfB;
+                meshCap.geometry = geomCap;
+                meshKey.geometry = geomKey;
+                meshNumA.geometry = geomNum;
+                meshNumB.geometry = geomNum;
+            }
+
+            applyViewLayout();
+        }
+
+        // =========================================================================
+        // 5. EXPORTACIÓN STL BINARIO ORIENTADO EN CAMA FDM (Z-UP)
+        // =========================================================================
+        function showToast(msg) {
+            const toast = document.getElementById('status-toast');
+            toast.textContent = msg;
+            toast.classList.remove('hidden');
+            clearTimeout(toast._timer);
+            toast._timer = setTimeout(() => toast.classList.add('hidden'), 2600);
+        }
+
+        function saveArrayBufferAsSTL(buffer, filename) {
+            const blob = new Blob([buffer], { type: 'application/octet-stream' });
+            const link = document.createElement('a');
+            link.href = URL.createObjectURL(blob);
+            link.download = filename;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+            showToast(`Descargado: ${filename}`);
+        }
+
+        function getBedOrientedGeometry(part) {
+            let g;
+            if (part === 'A') {
+                g = geomHalfA.clone();
+                if (params.headStyle !== 'petals') g.rotateX(Math.PI);
+                g.computeBoundingBox();
+                g.translate(0, 0, -g.boundingBox.min.z);
+            } else if (part === 'B') {
+                g = geomHalfB.clone();
+                if (params.headStyle === 'petals') g.rotateY(Math.PI);
+                else g.rotateZ(Math.PI);
+                g.computeBoundingBox();
+                g.translate(0, 0, -g.boundingBox.min.z);
+            } else {
+                g = geomCap.clone();
+                g.rotateX(Math.PI * 0.5);
+                g.computeBoundingBox();
+                g.translate(0, 0, -g.boundingBox.min.z);
+            }
+            return g;
+        }
+
+        function exportSinglePart(part, filename) {
+            const exporter = new THREE.STLExporter();
+            const g = getBedOrientedGeometry(part);
+            const tempMesh = new THREE.Mesh(g);
+            const res = exporter.parse(tempMesh, { binary: true });
+            g.dispose();
+            saveArrayBufferAsSTL(res, filename);
+        }
+
+        function buildBedLayoutGeometries() {
+            const d = lastDims;
+            const gA = getBedOrientedGeometry('A');
+            const gB = getBedOrientedGeometry('B');
+            const gC = getBedOrientedGeometry('CAP');
+
+            gA.computeBoundingBox();
+            gB.computeBoundingBox();
+            gC.computeBoundingBox();
+
+            const margin = 14.0;
+            const spanAX = gA.boundingBox.max.x - gA.boundingBox.min.x;
+            const spanBX = gB.boundingBox.max.x - gB.boundingBox.min.x;
+            const spanCY = gC.boundingBox.max.y - gC.boundingBox.min.y;
+
+            // Vértices inferiores del triángulo: Mitad A a la izquierda, Mitad B a la derecha, ambas con vástago hacia abajo (-Y)
+            const shiftAX = -(gA.boundingBox.min.x + gA.boundingBox.max.x) * 0.5 - (spanAX * 0.5 + margin * 0.5);
+            const shiftAY = -(gA.boundingBox.min.y + gA.boundingBox.max.y) * 0.5;
+
+            const shiftBX = -(gB.boundingBox.min.x + gB.boundingBox.max.x) * 0.5 + (spanBX * 0.5 + margin * 0.5);
+            const shiftBY = -(gB.boundingBox.min.y + gB.boundingBox.max.y) * 0.5;
+
+            gA.translate(shiftAX, shiftAY, 0);
+            gB.translate(shiftBX, shiftBY, 0);
+
+            // Vértice superior del triángulo: Tuerca centrada en X por encima del borde superior de las cabezas en T
+            gA.computeBoundingBox();
+            gB.computeBoundingBox();
+            const topEdgeT = Math.max(gA.boundingBox.max.y, gB.boundingBox.max.y);
+            gC.translate(
+                -(gC.boundingBox.min.x + gC.boundingBox.max.x) * 0.5,
+                topEdgeT + margin + spanCY * 0.5 - (gC.boundingBox.min.y + gC.boundingBox.max.y) * 0.5,
+                0
+            );
+
+            // Modificadores de número alineados en el ala del codo (Z-up) y ambos en la misma dirección de lectura
+            const numPos = getNumberPlacementOnHead(d);
+            const gNumA = geomNum.clone();
+            const gNumB = geomNum.clone();
+
+            const numX_A = params.headStyle === 'petals' ? (shiftAX + numPos.x) : (shiftAX - numPos.x);
+            const numY_A = shiftAY + numPos.y;
+            const numX_B = params.headStyle === 'petals' ? (shiftBX - numPos.x) : (shiftBX + numPos.x);
+            const numY_B = shiftBY + numPos.y;
+            const numZ = Math.max(0.2, d.flatZ - 0.55);
+
+            gNumA.translate(numX_A, numY_A, numZ);
+            gNumB.translate(numX_B, numY_B, numZ);
+
+            return { gA, gB, gC, gNumA, gNumB };
+        }
+
+        function exportNumberModifier() {
+            const exporter = new THREE.STLExporter();
+            const { gA, gB, gC, gNumA, gNumB } = buildBedLayoutGeometries();
+
+            // Calcular el centro exacto del bounding box XY del kit para que al cargarlo como modificador
+            // en Bambu Studio / OrcaSlicer se alinee automáticamente sin desplazarse
+            const kitBox = new THREE.Box3();
+            gA.computeBoundingBox(); kitBox.union(gA.boundingBox);
+            gB.computeBoundingBox(); kitBox.union(gB.boundingBox);
+            gC.computeBoundingBox(); kitBox.union(gC.boundingBox);
+
+            const kitCenterX = (kitBox.min.x + kitBox.max.x) * 0.5;
+            const kitCenterY = (kitBox.min.y + kitBox.max.y) * 0.5;
+
+            // Dos micro-marcas de esquina de 0.15 mm fuera del kit para igualar su centro XY exacto y evitar aviso de pulgadas
+            const halfSpanX = (kitBox.max.x - kitBox.min.x) * 0.5;
+            const halfSpanY = (kitBox.max.y - kitBox.min.y) * 0.5;
+            const gRef1 = new THREE.BoxGeometry(0.15, 0.15, 0.15);
+            gRef1.translate(kitCenterX - halfSpanX, kitCenterY - halfSpanY, 0.075);
+            const gRef2 = new THREE.BoxGeometry(0.15, 0.15, 0.15);
+            gRef2.translate(kitCenterX + halfSpanX, kitCenterY + halfSpanY, 0.075);
+
+            const group = new THREE.Group();
+            group.add(new THREE.Mesh(gNumA));
+            group.add(new THREE.Mesh(gNumB));
+            group.add(new THREE.Mesh(gRef1));
+            group.add(new THREE.Mesh(gRef2));
+            const res = exporter.parse(group, { binary: true });
+            gA.dispose();
+            gB.dispose();
+            gC.dispose();
+            gNumA.dispose();
+            gNumB.dispose();
+            gRef1.dispose();
+            gRef2.dispose();
+            const cleanNum = ((params.labelText || '').trim() || params.keySize.toFixed(1).replace(/\.0$/, '')).replace(/[^0-9a-zA-Z.-]/g, '_');
+            saveArrayBufferAsSTL(res, `Modificador_Numero_${cleanNum}mm.stl`);
+        }
+
+        function exportFullPlate() {
+            const exporter = new THREE.STLExporter();
+            const { gA, gB, gC, gNumA, gNumB } = buildBedLayoutGeometries();
+
+            const group = new THREE.Group();
+            group.add(new THREE.Mesh(gA));
+            group.add(new THREE.Mesh(gB));
+            group.add(new THREE.Mesh(gC));
+
+            const res = exporter.parse(group, { binary: true });
+            gA.dispose();
+            gB.dispose();
+            gC.dispose();
+            gNumA.dispose();
+            gNumB.dispose();
+            saveArrayBufferAsSTL(res, `Kit_Mango_Allen_${params.keySize.toFixed(1)}mm.stl`);
+        }
+
+        // =========================================================================
+        // 6. VINCULACIÓN DE INTERFAZ Y BUCLE DE RENDERIZADO
+        // =========================================================================
+        let rebuildTimer = null;
+        function scheduleRebuild() {
+            clearTimeout(rebuildTimer);
+            rebuildTimer = setTimeout(rebuildScene, 45);
+        }
+
+        function syncInputsFromParams() {
+            document.getElementById('range-key-size').value = params.keySize;
+            document.getElementById('val-key-size').textContent = `${params.keySize.toFixed(2).replace(/0$/, '')} mm`;
+            document.getElementById('input-label-text').value = params.labelText;
+
+            document.getElementById('range-long-arm').value = params.longArm;
+            document.getElementById('val-long-arm').textContent = `${params.longArm} mm`;
+
+            document.getElementById('range-short-arm').value = params.shortArm;
+            document.getElementById('val-short-arm').textContent = `${params.shortArm} mm`;
+
+            document.getElementById('range-bend-r').value = params.bendR;
+            document.getElementById('val-bend-r').textContent = `${params.bendR.toFixed(1)} mm`;
+
+            document.getElementById('range-elbow-angle').value = params.elbowAngle;
+            document.getElementById('val-elbow-angle').textContent = `${params.elbowAngle.toFixed(1)}°`;
+
+            document.getElementById('select-head-style').value = params.headStyle;
+
+            document.getElementById('range-stem-len').value = params.stemLen;
+            document.getElementById('val-stem-len').textContent = `${params.stemLen} mm`;
+
+            document.getElementById('range-right-wing').value = params.tWidth;
+            document.getElementById('val-right-wing').textContent = `${params.tWidth} mm`;
+
+            document.getElementById('range-t-thick').value = params.tThick;
+            document.getElementById('val-t-thick').textContent = `${params.tThick.toFixed(1)} mm`;
+
+            document.getElementById('range-stem-d').value = params.stemD;
+            document.getElementById('val-stem-d').textContent = `${params.stemD.toFixed(1)} mm`;
+
+            document.getElementById('range-key-tol').value = params.keyTol;
+            document.getElementById('val-key-tol').textContent = `${params.keyTol.toFixed(2)} mm`;
+
+            document.getElementById('range-thread-tol').value = params.threadTol;
+            document.getElementById('val-thread-tol').textContent = `${params.threadTol.toFixed(2)} mm`;
+        }
+
+        document.getElementById('select-iso').addEventListener('change', (e) => {
+            const val = e.target.value;
+            if (val === 'custom') {
+                Object.assign(params, DEFAULT_PARAMS);
+            } else if (ISO_2936_PRESETS[val]) {
+                Object.assign(params, ISO_2936_PRESETS[val]);
+                params.labelText = String(parseFloat(val));
+                params.labelManual = false;
+            }
+            syncInputsFromParams();
+            rebuildScene();
+        });
+
+        document.getElementById('input-label-text').addEventListener('input', (e) => {
+            params.labelText = e.target.value;
+            params.labelManual = true;
+            if (geomNum) geomNum.dispose();
+            geomNum = buildNumberModifierGeometry(lastDims);
+            if (meshNumA && meshNumB) {
+                meshNumA.geometry = geomNum;
+                meshNumB.geometry = geomNum;
+            }
+        });
+
+        document.getElementById('select-head-style').addEventListener('change', () => {
+            params.headStyle = document.getElementById('select-head-style').value;
+            rebuildScene();
+        });
+
+        function bindSlider(id, key, suffix, decimals = 0, markCustom = false) {
+            const el = document.getElementById(id);
+            el.addEventListener('input', () => {
+                params[key] = parseFloat(el.value);
+                if (key === 'keySize' && !params.labelManual) {
+                    params.labelText = Number.isInteger(params.keySize)
+                        ? String(params.keySize)
+                        : params.keySize.toFixed(1).replace(/\.0$/, '');
+                }
+                if (markCustom) {
+                    document.getElementById('select-iso').value = 'custom';
+                }
+                syncInputsFromParams();
+                scheduleRebuild();
+            });
+        }
+
+        bindSlider('range-key-size', 'keySize', 'mm', 1, true);
+        bindSlider('range-long-arm', 'longArm', 'mm', 0, true);
+        bindSlider('range-short-arm', 'shortArm', 'mm', 0, true);
+        bindSlider('range-bend-r', 'bendR', 'mm', 1, false);
+        bindSlider('range-elbow-angle', 'elbowAngle', '°', 1, false);
+        bindSlider('range-stem-len', 'stemLen', 'mm', 0, false);
+        bindSlider('range-right-wing', 'tWidth', 'mm', 0, false);
+        bindSlider('range-t-thick', 'tThick', 'mm', 1, false);
+        bindSlider('range-stem-d', 'stemD', 'mm', 1, false);
+        bindSlider('range-key-tol', 'keyTol', 'mm', 2, false);
+        bindSlider('range-thread-tol', 'threadTol', 'mm', 2, false);
+
+        document.querySelectorAll('.view-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                params.viewMode = btn.dataset.view;
+                document.querySelectorAll('.view-btn').forEach(b => {
+                    if (b === btn) {
+                        b.className = 'view-btn px-3 py-1.5 rounded-lg text-xs font-medium bg-sky-500 text-slate-950 transition cursor-pointer';
+                    } else {
+                        b.className = 'view-btn px-3 py-1.5 rounded-lg text-xs font-medium text-slate-300 hover:bg-slate-800 transition cursor-pointer';
+                    }
+                });
+                applyViewLayout();
+            });
+        });
+
+        document.getElementById('chk-xray').addEventListener('change', (e) => {
+            params.xray = e.target.checked;
+            updateMaterialMode();
+        });
+
+        document.getElementById('chk-key').addEventListener('change', (e) => {
+            params.showKey = e.target.checked;
+            updateMaterialMode();
+        });
+
+        document.getElementById('btn-reset').addEventListener('click', () => {
+            const currentView = params.viewMode;
+            params = { ...DEFAULT_PARAMS, viewMode: currentView };
+            document.getElementById('select-iso').value = 'custom';
+            syncInputsFromParams();
+            rebuildScene();
+        });
+
+        document.getElementById('btn-export-kit').addEventListener('click', exportFullPlate);
+        document.getElementById('btn-export-a').addEventListener('click', () => exportSinglePart('A', `Mitad_T_A_${params.keySize.toFixed(1)}mm.stl`));
+        document.getElementById('btn-export-b').addEventListener('click', () => exportSinglePart('B', `Mitad_T_B_${params.keySize.toFixed(1)}mm.stl`));
+        document.getElementById('btn-export-cap').addEventListener('click', () => exportSinglePart('CAP', `Tuerca_XY_${params.keySize.toFixed(1)}mm.stl`));
+        document.getElementById('btn-export-num').addEventListener('click', exportNumberModifier);
+
+        function handleResize() {
+            const w = container.clientWidth || window.innerWidth;
+            const h = container.clientHeight || window.innerHeight;
+            camera.aspect = w / h;
+            camera.updateProjectionMatrix();
+            renderer.setSize(w, h, false);
+        }
+
+        const resizeObserver = new ResizeObserver(handleResize);
+        resizeObserver.observe(container);
+        window.addEventListener('resize', handleResize);
+
+        function animate() {
+            requestAnimationFrame(animate);
+            controls.update();
+            renderer.render(scene, camera);
+        }
+
+        window.onload = function () {
+            handleResize();
+            syncInputsFromParams();
+            rebuildScene();
+            animate();
+        };
+    </script>
+</body>
+</html>

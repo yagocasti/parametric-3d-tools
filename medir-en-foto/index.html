@@ -1,0 +1,310 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Medir en foto · Placa patrón</title>
+<style>
+  :root{color-scheme:dark;--bg:#14171c;--card:#1e232b;--ink:#f2f4f7;--mut:#aab3c0;--acc:#ff8a3d;--line:#333b47;--ok:#4ade80}
+  *{box-sizing:border-box} body{margin:0;font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;background:var(--bg);color:var(--ink)}
+  main{max-width:900px;margin:0 auto;padding:24px 16px 48px}
+  h1{font-size:1.6rem;margin:.2em 0} p{color:var(--mut);line-height:1.5}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin:14px 0}
+  label{display:block;font-size:.9rem;color:var(--mut);margin:.4em 0}
+  input[type=number]{width:90px;padding:8px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+  button{background:var(--acc);color:#1a1206;border:0;border-radius:10px;padding:10px 14px;font-weight:700;cursor:pointer;margin:4px 4px 4px 0}
+  button.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+  button:disabled{opacity:.45;cursor:default}
+  #stage{position:relative;display:none}
+  canvas{width:100%;height:auto;display:block;border-radius:12px;border:1px solid var(--line);touch-action:none;cursor:crosshair;background:#000}
+  #status{font-weight:600;color:var(--ok)}
+  ol{color:var(--mut);line-height:1.6}
+  .row{display:flex;flex-wrap:wrap;gap:10px;align-items:end}
+  #list li{margin:.25em 0}
+  .small{font-size:.85rem}
+</style>
+</head>
+<body>
+<main>
+  <h1>Medir en foto</h1>
+  <p>Saca medidas en un solo plano (alzado o planta) a partir de una foto con la placa patrón al lado, en el mismo plano que la pieza. La foto no sale de tu navegador.</p>
+
+  <div class="card">
+    <strong>1 · Placa patrón</strong>
+    <p class="small">Placa fina de 50×50×1,2 mm con las marcas enrasadas en la cara de la base: 4 cruces (centros a 40×40), regla cada 5 mm en los cuatro bordes y rejilla de puntos cada 10 mm. Descarga los dos STL, impórtalos como un solo objeto con dos partes y asigna un color a cada parte; se imprime cara abajo y al darle la vuelta las marcas quedan a ras.</p>
+    <button id="stlBase">STL base</button> <button id="stlMarks">STL marcas</button>
+  </div>
+
+  <div class="card">
+    <strong>2 · Foto y calibración</strong>
+    <div class="row">
+      <label>Foto<br><input type="file" id="file" accept="image/*"></label>
+      <label>Distancia entre centros de cruces (mm)<br><input type="number" id="dist" value="40" step="0.1" min="1"></label>
+    </div>
+    <p id="status">Sube una foto para empezar.</p>
+    <div id="stage"><canvas id="cv"></canvas></div>
+    <div>
+      <button data-mode="dist">Distancia</button><button class="ghost" data-mode="radius">Radio (3 puntos)</button><button class="ghost" data-mode="angle">Ángulo (2 rectas)</button><br>
+      <button class="ghost" id="undo">Deshacer punto</button>
+      <button class="ghost" id="resetCal">Recalibrar</button>
+      <button class="ghost" id="clearMeas">Borrar medidas</button> <button id="delSel" style="display:none">Borrar medida seleccionada</button>
+    </div>
+    <ol class="small">
+      <li>Pincha el centro de las 4 cruces en orden: arriba-izquierda, arriba-derecha, abajo-derecha, abajo-izquierda.</li>
+      <li>Después elige modo y pincha sobre la pieza: distancia (2 puntos), radio de una curva (3 puntos sobre el arco) o ángulo (2+2 puntos: dibuja cada recta desde el vértice hacia fuera, así salen también los ángulos obtusos, p. ej. 135°).</li>
+      <li>Para afinar un punto nuevo, mantén pulsado y arrastra: sale una lupa y se fija al soltar. Para corregir uno ya puesto, arrástralo directamente con el botón izquierdo. Pellizco o rueda del ratón para zoom; con el ratón: izquierdo coloca el punto, derecho arrastrando desplaza la foto y central selecciona la medida más cercana (se pone verde) y Supr la borra.</li>
+    </ol>
+  </div>
+
+  <div class="card">
+    <strong>3 · Medidas</strong>
+    <ul id="list"><li class="small">Aún ninguna.</li></ul>
+    <button id="png" disabled>Descargar foto anotada (PNG)</button>
+    <button class="ghost" id="csv" disabled>Descargar medidas (CSV)</button>
+  </div>
+</main>
+
+<script>
+const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
+const statusEl=document.getElementById('status'),listEl=document.getElementById('list');
+let img=null,cal=[],meas=[],pending=[],H=null,mode='dist';
+const NEED={dist:2,radius:3,angle:4};
+let view={s:1,ox:0,oy:0},drag=null;
+
+document.getElementById('file').addEventListener('change',e=>{
+  const f=e.target.files[0]; if(!f)return;
+  const url=URL.createObjectURL(f); const im=new Image();
+  im.onload=()=>{img=im;cv.width=im.naturalWidth;cv.height=im.naturalHeight;
+    document.getElementById('stage').style.display='block';
+    cal=[];meas=[];pending=[];H=null;view={s:1,ox:0,oy:0};draw();update();
+    statusEl.textContent='Pincha el centro de la cruz 1 (arriba-izquierda).';};
+  im.src=url;
+});
+
+function toImg(ev){const r=cv.getBoundingClientRect();
+  const x=(ev.clientX-r.left)*cv.width/r.width, y=(ev.clientY-r.top)*cv.height/r.height;
+  return {x:(x-view.ox)/view.s, y:(y-view.oy)/view.s};}
+
+let pointers=new Map(),candidate=null,pinch=null,selected=-1;
+function commitPoint(p){
+  if(cal.length<4){cal.push(p);
+    if(cal.length<4)statusEl.textContent='Pincha el centro de la cruz '+(cal.length+1)+'.';
+    else{computeH();statusEl.textContent=H?'Calibrado. Pincha el primer punto de una medida.':'Calibración inválida, repite las cruces.';if(!H)cal=[];}
+  }else if(H){
+    pending.push(p);
+    if(pending.length<NEED[mode])statusEl.textContent='Punto '+pending.length+' de '+NEED[mode]+'. Sigue pinchando.';
+    else{meas.push({type:mode,pts:pending});pending=[];statusEl.textContent='Medida añadida.';}
+  }
+  draw();update();
+}
+function clampView(){ // pan siempre, también sin zoom: margen del 40% para reencuadrar
+  const mx=cv.width*0.4,my=cv.height*0.4;
+  view.ox=Math.min(mx,Math.max(cv.width*(1-view.s)-mx,view.ox));
+  view.oy=Math.min(my,Math.max(cv.height*(1-view.s)-my,view.oy));}
+function nearestPoint(p){ // punto ya colocado (calibración, en curso o medida) para arrastrarlo
+  let best=null,bd=18/view.s;
+  const scan=(arr,isCal)=>arr.forEach(q=>{const d=Math.hypot(q.x-p.x,q.y-p.y);
+    if(d<bd){bd=d;best={q,isCal};}});
+  scan(cal,true);scan(pending,false);
+  meas.forEach(m=>scan(m.pts,false));
+  return best;}
+cv.addEventListener('pointerdown',ev=>{
+  if(!img)return;
+  cv.setPointerCapture(ev.pointerId);
+  pointers.set(ev.pointerId,{x:ev.clientX,y:ev.clientY});
+  if(pointers.size===2){ // pellizco: se cancela el punto que se estaba colocando
+    candidate=null;drag=null;
+    const [a,b]=[...pointers.values()];
+    pinch={d:Math.hypot(a.x-b.x,a.y-b.y),mx:(a.x+b.x)/2,my:(a.y+b.y)/2,s:view.s,ox:view.ox,oy:view.oy};
+    draw();return;}
+  if(ev.button===2||ev.shiftKey){drag={x:ev.clientX,y:ev.clientY,ox:view.ox,oy:view.oy};return;}
+  if(ev.button===1){ev.preventDefault();selectNearest(toImg(ev));return;}
+  const p0=toImg(ev),near=nearestPoint(p0);
+  candidate={id:ev.pointerId,p:p0,edit:near};draw();
+});
+cv.addEventListener('pointermove',ev=>{
+  if(pointers.has(ev.pointerId))pointers.set(ev.pointerId,{x:ev.clientX,y:ev.clientY});
+  if(pinch&&pointers.size>=2){
+    const [a,b]=[...pointers.values()],r=cv.getBoundingClientRect();
+    const d=Math.hypot(a.x-b.x,a.y-b.y),mx=(a.x+b.x)/2,my=(a.y+b.y)/2;
+    view.s=Math.min(12,Math.max(1,pinch.s*d/Math.max(1,pinch.d)));
+    // el punto de la foto que estaba bajo el centro del pellizco sigue bajo el centro
+    const px=(pinch.mx-r.left)*cv.width/r.width,py=(pinch.my-r.top)*cv.height/r.height;
+    const ix=(px-pinch.ox)/pinch.s,iy=(py-pinch.oy)/pinch.s;
+    view.ox=(mx-r.left)*cv.width/r.width-ix*view.s;
+    view.oy=(my-r.top)*cv.height/r.height-iy*view.s;
+    clampView();draw();return;}
+  if(drag){const r=cv.getBoundingClientRect();
+    view.ox=drag.ox+(ev.clientX-drag.x)*cv.width/r.width;
+    view.oy=drag.oy+(ev.clientY-drag.y)*cv.height/r.height;clampView();draw();return;}
+  if(candidate&&candidate.id===ev.pointerId){candidate.p=toImg(ev);
+    if(candidate.edit){candidate.edit.q.x=candidate.p.x;candidate.edit.q.y=candidate.p.y;
+      if(candidate.edit.isCal&&cal.length===4)computeH();update();}
+    draw();}
+});
+function endPointer(ev){
+  pointers.delete(ev.pointerId);
+  if(pointers.size<2)pinch=null;
+  drag=null;
+  if(candidate&&candidate.id===ev.pointerId){const c=candidate;candidate=null;
+    if(c.edit){statusEl.textContent='Punto movido.';draw();update();}
+    else commitPoint(c.p);}
+}
+cv.addEventListener('pointerup',endPointer);
+cv.addEventListener('pointercancel',ev=>{pointers.delete(ev.pointerId);if(pointers.size<2)pinch=null;drag=null;candidate=null;draw();});
+cv.addEventListener('contextmenu',ev=>ev.preventDefault());
+function selectNearest(p){
+  let best=-1,bd=1e18;
+  meas.forEach((m,i)=>m.pts.forEach(q=>{const d=Math.hypot(q.x-p.x,q.y-p.y);if(d<bd){bd=d;best=i;}}));
+  selected=best;
+  const btn=document.getElementById('delSel');
+  if(best>=0){btn.style.display='';btn.textContent='Borrar medida '+(best+1)+' ('+measText(meas[best])+')';
+    statusEl.textContent='Medida '+(best+1)+' seleccionada.';}
+  else{btn.style.display='none';statusEl.textContent='No hay medidas que seleccionar.';}
+  draw();}
+addEventListener('keydown',ev=>{
+  if((ev.key==='Delete'||ev.key==='Backspace')&&selected>=0&&!/INPUT|TEXTAREA/.test(document.activeElement.tagName)){
+    ev.preventDefault();document.getElementById('delSel').click();}});
+document.getElementById('delSel').onclick=()=>{
+  if(selected>=0){meas.splice(selected,1);selected=-1;
+    document.getElementById('delSel').style.display='none';
+    statusEl.textContent='Medida borrada.';draw();update();}};
+cv.addEventListener('wheel',ev=>{ev.preventDefault();if(!img)return;
+  const before=toImg(ev);view.s=Math.min(12,Math.max(1,view.s*(ev.deltaY<0?1.15:1/1.15)));
+  const r=cv.getBoundingClientRect();
+  const x=(ev.clientX-r.left)*cv.width/r.width,y=(ev.clientY-r.top)*cv.height/r.height;
+  view.ox=x-before.x*view.s;view.oy=y-before.y*view.s;draw();},{passive:false});
+
+function solve(A,b){const n=b.length;
+  for(let i=0;i<n;i++){let m=i;for(let r=i;r<n;r++)if(Math.abs(A[r][i])>Math.abs(A[m][i]))m=r;
+    [A[i],A[m]]=[A[m],A[i]];[b[i],b[m]]=[b[m],b[i]];
+    if(Math.abs(A[i][i])<1e-12)return null;
+    for(let r=0;r<n;r++){if(r===i)continue;const f=A[r][i]/A[i][i];
+      for(let c=i;c<n;c++)A[r][c]-=f*A[i][c];b[r]-=f*b[i];}}
+  return b.map((v,i)=>v/A[i][i]);}
+
+function computeH(){
+  const D=parseFloat(document.getElementById('dist').value)||40;
+  const dst=[[0,0],[D,0],[D,D],[0,D]],A=[],b=[];
+  cal.forEach((p,i)=>{const [X,Y]=dst[i];
+    A.push([p.x,p.y,1,0,0,0,-X*p.x,-X*p.y]);b.push(X);
+    A.push([0,0,0,p.x,p.y,1,-Y*p.x,-Y*p.y]);b.push(Y);});
+  const h=solve(A,b);H=h?[...h,1]:null;
+}
+function plane(p){const w=H[6]*p.x+H[7]*p.y+H[8];
+  return {x:(H[0]*p.x+H[1]*p.y+H[2])/w,y:(H[3]*p.x+H[4]*p.y+H[5])/w};}
+function distMm(a,b){const A=plane(a),B=plane(b);return Math.hypot(A.x-B.x,A.y-B.y);}
+function circle3(pts){const [a,b,c]=pts.map(plane);
+  const d=2*(a.x*(b.y-c.y)+b.x*(c.y-a.y)+c.x*(a.y-b.y));
+  if(Math.abs(d)<1e-9)return null;
+  const ux=((a.x*a.x+a.y*a.y)*(b.y-c.y)+(b.x*b.x+b.y*b.y)*(c.y-a.y)+(c.x*c.x+c.y*c.y)*(a.y-b.y))/d;
+  const uy=((a.x*a.x+a.y*a.y)*(c.x-b.x)+(b.x*b.x+b.y*b.y)*(a.x-c.x)+(c.x*c.x+c.y*c.y)*(b.x-a.x))/d;
+  return {cx:ux,cy:uy,r:Math.hypot(a.x-ux,a.y-uy)};}
+function angleDeg(pts){const [a,b,c,d]=pts.map(plane);
+  const v1={x:b.x-a.x,y:b.y-a.y},v2={x:d.x-c.x,y:d.y-c.y};
+  const den=Math.hypot(v1.x,v1.y)*Math.hypot(v2.x,v2.y);
+  if(!den)return 0;
+  // sin valor absoluto: dibujando desde el vértice salen también los obtusos (135° no es 45°)
+  const cos=(v1.x*v2.x+v1.y*v2.y)/den;
+  return Math.acos(Math.max(-1,Math.min(1,cos)))*180/Math.PI;}
+function measText(m){
+  if(m.type==='dist')return distMm(m.pts[0],m.pts[1]).toFixed(1)+' mm';
+  if(m.type==='radius'){const c=circle3(m.pts);return c?'R '+c.r.toFixed(1)+' mm (Ø '+(2*c.r).toFixed(1)+')':'radio no válido';}
+  return angleDeg(m.pts).toFixed(1)+'°';}
+function invPlane(P){ // plano -> imagen, inversa de H por Cramer
+  const [a,b,c,d,e,f,g,h,i]=H;
+  const A=e*i-f*h,B=c*h-b*i,C=b*f-c*e,D=f*g-d*i,E=a*i-c*g,F=c*d-a*f,G=d*h-e*g,Hh=b*g-a*h,I=a*e-b*d;
+  const det=a*A+b*D+c*G;const X=P.x,Y=P.y;
+  const x=(A*X+B*Y+C)/det,y=(D*X+E*Y+F)/det,w=(G*X+Hh*Y+I)/det;
+  return {x:x/w,y:y/w};}
+
+function draw(){
+  if(!img)return;ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,cv.width,cv.height);
+  ctx.setTransform(view.s,0,0,view.s,view.ox,view.oy);ctx.drawImage(img,0,0);
+  const u=Math.max(cv.width,cv.height)/220/view.s;
+  ctx.lineWidth=2*u;ctx.font='bold '+(13*u)+'px system-ui';
+  cal.forEach((p,i)=>{ctx.strokeStyle='#4ade80';ctx.beginPath();
+    ctx.moveTo(p.x-8*u,p.y);ctx.lineTo(p.x+8*u,p.y);ctx.moveTo(p.x,p.y-8*u);ctx.lineTo(p.x,p.y+8*u);ctx.stroke();
+    ctx.fillStyle='#4ade80';ctx.fillText(String(i+1),p.x+10*u,p.y-8*u);});
+  if(cal.length===4){ctx.strokeStyle='rgba(74,222,128,.7)';ctx.beginPath();
+    cal.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));ctx.closePath();ctx.stroke();}
+  meas.forEach((m,i)=>{const col=(i===selected)?'#4ade80':'#ff8a3d';ctx.strokeStyle=col;ctx.fillStyle=col;
+    const pts=m.pts;
+    if(m.type==='dist'){ctx.beginPath();ctx.moveTo(pts[0].x,pts[0].y);ctx.lineTo(pts[1].x,pts[1].y);ctx.stroke();}
+    if(m.type==='angle'){[[0,1],[2,3]].forEach(([j,k])=>{ctx.beginPath();ctx.moveTo(pts[j].x,pts[j].y);ctx.lineTo(pts[k].x,pts[k].y);ctx.stroke();});}
+    if(m.type==='radius'){const c=circle3(pts);
+      if(c){ctx.beginPath();for(let t=0;t<=64;t++){const th=t/64*2*Math.PI;
+        const q=invPlane({x:c.cx+c.r*Math.cos(th),y:c.cy+c.r*Math.sin(th)});
+        t?ctx.lineTo(q.x,q.y):ctx.moveTo(q.x,q.y);}ctx.stroke();
+        const cen=invPlane({x:c.cx,y:c.cy});ctx.beginPath();ctx.arc(cen.x,cen.y,3*u,0,7);ctx.fill();}}
+    pts.forEach(p=>{ctx.beginPath();ctx.arc(p.x,p.y,4*u,0,7);ctx.fill();});
+    ctx.fillText((i+1)+': '+measText(m),pts[0].x+8*u,pts[0].y-8*u);});
+  pending.forEach(p=>{ctx.fillStyle='#ff8a3d';ctx.beginPath();ctx.arc(p.x,p.y,4*u,0,7);ctx.fill();});
+  if(candidate){const p=candidate.p;
+    ctx.strokeStyle='#ff8a3d';ctx.beginPath();
+    ctx.moveTo(p.x-10*u,p.y);ctx.lineTo(p.x+10*u,p.y);ctx.moveTo(p.x,p.y-10*u);ctx.lineTo(p.x,p.y+10*u);ctx.stroke();
+    // lupa en una esquina, lejos del dedo
+    const r=cv.getBoundingClientRect(),k=cv.width/Math.max(1,r.width);
+    const R=85*k,src=R/(view.s*3);
+    const sx=p.x*view.s+view.ox,lx=sx<cv.width/2?cv.width-R-14*k:R+14*k,ly=R+14*k;
+    ctx.setTransform(1,0,0,1,0,0);
+    ctx.save();ctx.beginPath();ctx.arc(lx,ly,R,0,7);ctx.clip();
+    ctx.fillStyle='#000';ctx.fillRect(lx-R,ly-R,2*R,2*R);
+    ctx.drawImage(img,p.x-src,p.y-src,2*src,2*src,lx-R,ly-R,2*R,2*R);ctx.restore();
+    ctx.strokeStyle='#ff8a3d';ctx.lineWidth=2*k;ctx.beginPath();ctx.arc(lx,ly,R,0,7);ctx.stroke();
+    ctx.beginPath();ctx.moveTo(lx-14*k,ly);ctx.lineTo(lx+14*k,ly);ctx.moveTo(lx,ly-14*k);ctx.lineTo(lx,ly+14*k);ctx.stroke();}
+}
+function update(){
+  listEl.innerHTML=meas.length?meas.map((m,i)=>'<li>'+(i+1)+' ('+({dist:'distancia',radius:'radio',angle:'ángulo'}[m.type])+'): <strong>'+measText(m)+'</strong></li>').join(''):'<li class="small">Aún ninguna.</li>';
+  document.getElementById('png').disabled=!meas.length;
+  document.getElementById('csv').disabled=!meas.length;
+}
+document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{
+  mode=b.dataset.mode;pending=[];
+  document.querySelectorAll('[data-mode]').forEach(x=>x.classList.toggle('ghost',x!==b));
+  statusEl.textContent=H?('Modo '+b.textContent+'. Pincha '+NEED[mode]+' puntos.'):'Primero calibra con las 4 cruces.';
+  draw();});
+document.getElementById('dist').addEventListener('change',()=>{if(cal.length===4){computeH();draw();update();}});
+document.getElementById('undo').onclick=()=>{if(pending.length)pending.pop();else if(meas.length)meas.pop();else if(cal.length){cal.pop();H=null;}draw();update();};
+document.getElementById('resetCal').onclick=()=>{cal=[];H=null;pending=[];statusEl.textContent='Pincha el centro de la cruz 1 (arriba-izquierda).';draw();};
+document.getElementById('clearMeas').onclick=()=>{meas=[];pending=[];draw();update();};
+
+function download(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);}
+document.getElementById('png').onclick=()=>{const keep={...view};view={s:1,ox:0,oy:0};draw();
+  cv.toBlob(b=>{download(b,'medidas-en-foto.png');view=keep;draw();});};
+document.getElementById('csv').onclick=()=>{
+  const rows='n,tipo,valor\n'+meas.map((m,i)=>(i+1)+','+m.type+','+measText(m)).join('\n');
+  download(new Blob([rows],{type:'text/csv'}),'medidas.csv');};
+
+// STL binarios de la placa v2: base 50x50x1,2 y marcas enrasadas (0 a 0,4)
+function plateSTL(part){
+  const tris=[];
+  function box(x0,y0,z0,x1,y1,z1){
+    const v=[[x0,y0,z0],[x1,y0,z0],[x1,y1,z0],[x0,y1,z0],[x0,y0,z1],[x1,y0,z1],[x1,y1,z1],[x0,y1,z1]];
+    const f=[[0,2,1],[0,3,2],[4,5,6],[4,6,7],[0,1,5],[0,5,4],[1,2,6],[1,6,5],[2,3,7],[2,7,6],[3,0,4],[3,4,7]];
+    f.forEach(t=>tris.push(t.map(i=>v[i])));}
+  if(part==='base'){box(0,0,0,50,50,1.2);}
+  else{
+    [[5,5],[45,5],[45,45],[5,45]].forEach(([cx,cy])=>{
+      box(cx-4,cy-0.8,0,cx+4,cy+0.8,0.4);
+      box(cx-0.8,cy-4,0,cx+0.8,cy+4,0.4);});
+    for(let d=5;d<=45;d+=5){const L=(d%10===0)?5:3;
+      box(d-0.4,0,0,d+0.4,L,0.4);box(d-0.4,50-L,0,d+0.4,50,0.4);
+      box(0,d-0.4,0,L,d+0.4,0.4);box(50-L,d-0.4,0,50,d+0.4,0.4);}
+    [15,25,35].forEach(gx=>[15,25,35].forEach(gy=>box(gx-0.6,gy-0.6,0,gx+0.6,gy+0.6,0.4)));
+    box(1,1,0,4,1.8,0.4);box(1,1,0,1.8,4,0.4); // orientación
+  }
+  const buf=new ArrayBuffer(84+tris.length*50),dv=new DataView(buf);
+  dv.setUint32(80,tris.length,true);let o=84;
+  tris.forEach(t=>{const [a,b,c]=t;
+    const ux=b[0]-a[0],uy=b[1]-a[1],uz=b[2]-a[2],vx=c[0]-a[0],vy=c[1]-a[1],vz=c[2]-a[2];
+    let nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx;const l=Math.hypot(nx,ny,nz)||1;
+    [nx/l,ny/l,nz/l,...a,...b,...c].forEach(v=>{dv.setFloat32(o,v,true);o+=4;});
+    dv.setUint16(o,0,true);o+=2;});
+  download(new Blob([buf],{type:'model/stl'}),'placa-v2-'+part+'.stl');
+}
+document.getElementById('stlBase').onclick=()=>plateSTL('base');
+document.getElementById('stlMarks').onclick=()=>plateSTL('marcas');
+</script>
+</body>
+</html>

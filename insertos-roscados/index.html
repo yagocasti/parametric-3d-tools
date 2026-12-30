@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cupón de prueba · Insertos roscados</title>
+<style>
+  :root{color-scheme:dark;--bg:#14171c;--card:#1e232b;--ink:#f2f4f7;--mut:#aab3c0;--acc:#ff8a3d;--line:#333b47}
+  *{box-sizing:border-box} body{margin:0;font-family:system-ui,-apple-system,Segoe UI,sans-serif;background:var(--bg);color:var(--ink)}
+  main{max-width:760px;margin:0 auto;padding:28px 18px 48px}
+  h1{font-size:1.7rem;margin:.2em 0} p{color:var(--mut);line-height:1.5}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;margin:16px 0}
+  label{display:block;font-weight:650;margin:14px 0 6px} select,input{width:100%;padding:12px;border-radius:10px;border:1px solid var(--line);background:#12151a;color:var(--ink);font-size:1rem}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
+  .stat{background:#12151a;border:1px solid var(--line);border-radius:12px;padding:12px}.stat b{display:block;font-size:1.25rem;color:var(--acc)}.stat span{color:var(--mut);font-size:.85rem}
+  button{background:var(--acc);color:#1a1208;border:0;border-radius:12px;padding:13px 18px;font-weight:750;font-size:1rem;cursor:pointer;margin:8px 8px 0 0}
+  button.secondary{background:#2a313c;color:var(--ink)}
+  pre{white-space:pre-wrap;background:#0d0f13;border:1px solid var(--line);border-radius:12px;padding:14px;overflow:auto;font-size:.86rem;line-height:1.45}
+  a{color:var(--acc)} .note{font-size:.92rem}
+</style>
+</head>
+<body>
+<main>
+  <h1>🔩 Cupón de prueba de insertos roscados</h1>
+  <p>Genera un bloque OpenSCAD con 5 agujeros alrededor del diámetro recomendado, para fundir un inserto en cada uno y quedarte con el que entre a ras (<em>flush</em>) sin rebaba por debajo ni rajar la pared.</p>
+
+  <section class="card">
+    <label for="size">Inserto (valores tipo CNC Kitchen / ruthex)</label>
+    <select id="size">
+      <option value="M2">M2 × 3,0</option>
+      <option value="M2.5">M2,5 × 4,0</option>
+      <option value="M3" selected>M3 × 5,7 (estándar)</option>
+      <option value="M3V">M3 × 5 × 4 (Voron)</option>
+      <option value="M4">M4 × 8,1</option>
+      <option value="M5">M5 × 9,5</option>
+    </select>
+
+    <label for="comp">Compensación en CAD: <span id="compVal">+0,20 mm</span></label>
+    <input id="comp" type="range" min="0" max="0.4" step="0.05" value="0.2">
+    <p class="note">CNC Kitchen midió agujeros impresos ~0,25 mm más pequeños que el CAD y sugiere sumar 0,2–0,3 mm en insertos pequeños: para su M3, el 4,0 mm de la ficha funcionó mejor modelado a 4,2 mm en su prueba. Tu impresora y material mandan; por eso el cupón prueba ±0,2 mm.</p>
+
+    <div class="grid" id="stats"></div>
+    <button id="download">Descargar .scad</button>
+    <button class="secondary" id="copy">Copiar código</button>
+    <span id="msg" aria-live="polite"></span>
+  </section>
+
+
+  <section class="card">
+    <h2>Modificador negativo para el laminador</h2>
+    <p>Cuando ya sepas qué agujero es el bueno, genera el cilindro (o la fila de cilindros) en STL para añadirlo como <strong>parte negativa</strong> sobre cualquier modelo ya cargado en Bambu Studio / Orca. El origen queda en el centro del conjunto y la base en Z=0, para colocarlo casi en su sitio y afinar con el desplazamiento del laminador.</p>
+    <div class="grid">
+      <div><label for="winOffset">Agujero que ganó</label>
+        <select id="winOffset">
+          <option value="-0.2">centro −0,2</option>
+          <option value="-0.1">centro −0,1</option>
+          <option value="0" selected>centro</option>
+          <option value="0.1">centro +0,1</option>
+          <option value="0.2">centro +0,2</option>
+        </select></div>
+      <div><label for="count">Cantidad de agujeros</label>
+        <input id="count" type="number" min="1" max="20" step="1" value="1"></div>
+      <div><label for="spacing">Separación entre centros (mm)</label>
+        <input id="spacing" type="number" min="5" max="200" step="0.5" value="20"></div>
+      <div><label for="modHeight">Altura total a atravesar (mm)</label>
+        <input id="modHeight" type="number" min="2" max="100" step="0.5" value="10"></div>
+      <div><label for="screwD">Ø paso del tornillo (mm)</label>
+        <input id="screwD" type="number" min="1" max="10" step="0.1" value="3.4"></div>
+    </div>
+    <p class="note" id="modInfo"></p>
+    <button id="downloadStl">Descargar STL negativo</button>
+  </section>
+
+  <section class="card">
+    <h2>Código OpenSCAD</h2>
+    <pre id="code"></pre>
+    <p class="note">Profundidad = longitud del inserto + 1 mm. Pared mínima según la ficha del fabricante; si tu inserto es de otra marca, verifica su diámetro exterior con el calibre antes de imprimir la pieza buena. Fuente del ajuste: <a href="https://www.cnckitchen.com/blog/are-our-heat-set-insert-datasheets-wrong">CNC Kitchen, «Are Our Heat-Set Insert Datasheets Wrong?»</a>.</p>
+  </section>
+</main>
+<script>
+const PRESETS={
+  "M2":{label:"M2",len:3.0,hole:3.2,wall:1.3},
+  "M2.5":{label:"M2.5",len:4.0,hole:4.0,wall:1.6},
+  "M3":{label:"M3",len:5.7,hole:4.0,wall:1.6},
+  "M3V":{label:"M3 Voron",len:4.0,hole:4.4,wall:1.3},
+  "M4":{label:"M4",len:8.1,hole:5.7,wall:2.1},
+  "M5":{label:"M5",len:9.5,hole:6.5,wall:2.6}
+};
+const $=id=>document.getElementById(id);
+const fmt=n=>n.toFixed(2).replace(".",",");
+function build(){
+  const p=PRESETS[$("size").value], comp=parseFloat($("comp").value);
+  const center=p.hole+comp, depth=p.len+1, boss=Math.ceil((center+0.2+2*p.wall)*2)/2, height=depth+2;
+  $("compVal").textContent="+"+fmt(comp)+" mm";
+  $("stats").innerHTML=[
+    [fmt(p.hole)+" mm","agujero de ficha"],
+    [fmt(center)+" mm","centro en CAD"],
+    [fmt(depth)+" mm","profundidad mín."],
+    [fmt(boss)+" mm","Ø exterior del poste"]
+  ].map(([v,s])=>`<div class="stat"><b>${v}</b><span>${s}</span></div>`).join("");
+  const code=`// Cupón de prueba de insertos ${p.label}
+// Agujero de ficha: ${p.hole.toFixed(2)} mm · compensación CAD: +${comp.toFixed(2)} mm
+// Prueba 5 diámetros: centro -0.2 / -0.1 / 0 / +0.1 / +0.2 mm
+$fn = 96;
+centro = ${center.toFixed(2)};
+profundidad = ${depth.toFixed(2)};   // longitud inserto + 1 mm
+poste_d = ${boss.toFixed(2)};
+altura = ${height.toFixed(2)};
+separacion = poste_d + 4;
+
+for (i = [0:4]) {
+  d = centro + (i - 2) * 0.1;
+  translate([i * separacion, 0, 0]) difference() {
+    cylinder(h = altura, d = poste_d);
+    translate([0, 0, altura - profundidad])
+      cylinder(h = profundidad + 0.01, d = d);
+    // etiqueta con el diámetro modelado
+    translate([0, -poste_d/2 + 0.4, altura/2])
+      rotate([90, 0, 0]) linear_extrude(0.6)
+        text(str(d), size = 2.2, halign = "center", valign = "center");
+  }
+}`;
+  $("code").textContent=code;
+  return code;
+}
+$("size").addEventListener("change",build);
+$("comp").addEventListener("input",build);
+$("download").addEventListener("click",()=>{
+  const blob=new Blob([build()],{type:"text/plain"});
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(blob);
+  a.download="cupon-insertos-"+$("size").value.replace(".","_")+".scad";
+  a.click(); URL.revokeObjectURL(a.href);
+});
+$("copy").addEventListener("click",async()=>{
+  await navigator.clipboard.writeText(build());
+  $("msg").textContent=" Copiado ✓";
+});
+build();
+
+function modParams(){
+  const p=PRESETS[$("size").value], comp=parseFloat($("comp").value);
+  const d=p.hole+comp+parseFloat($("winOffset").value);
+  const n=Math.max(1,Math.min(20,parseInt($("count").value)||1));
+  const sep=parseFloat($("spacing").value)||20;
+  const h=parseFloat($("modHeight").value)||10;
+  const screw=parseFloat($("screwD").value)||3.4;
+  const pocket=Math.min(h,p.len+0.5);
+  $("modInfo").textContent=`Alojamiento Ø ${fmt(d)} mm × ${fmt(pocket)} mm de fondo para el inserto, y debajo paso de tornillo Ø ${fmt(screw)} mm hasta completar ${fmt(h)} mm. ${n} agujero(s), separación ${fmt(sep)} mm. En el laminador: clic derecho sobre el objeto → Añadir parte negativa → este STL.`;
+  return {d,n,sep,h,screw,pocket};
+}
+function cylinderTris(cx,cy,r,h,seg,z0=0){
+  const tris=[];
+  for(let i=0;i<seg;i++){
+    const a1=i/seg*2*Math.PI,a2=(i+1)/seg*2*Math.PI;
+    const x1=cx+r*Math.cos(a1),y1=cy+r*Math.sin(a1),x2=cx+r*Math.cos(a2),y2=cy+r*Math.sin(a2);
+    tris.push([[x1,y1,z0],[x2,y2,z0],[x2,y2,z0+h]],[[x1,y1,z0],[x2,y2,z0+h],[x1,y1,z0+h]]);
+    tris.push([[cx,cy,z0+h],[x1,y1,z0+h],[x2,y2,z0+h]]);
+    tris.push([[cx,cy,z0],[x2,y2,z0],[x1,y1,z0]]);
+  }
+  return tris;
+}
+function downloadModifier(){
+  const {d,n,sep,h,screw,pocket}=modParams();
+  let tris=[];
+  for(let i=0;i<n;i++){
+    const cx=(i-(n-1)/2)*sep;
+    // alojamiento del inserto arriba, paso estrecho del tornillo debajo
+    tris=tris.concat(cylinderTris(cx,0,d/2,pocket,96,h-pocket));
+    if(h>pocket)tris=tris.concat(cylinderTris(cx,0,screw/2,h-pocket+0.01,64,0));
+  }
+  const buf=new ArrayBuffer(84+tris.length*50),dv=new DataView(buf);
+  dv.setUint32(80,tris.length,true);
+  tris.forEach((t,i)=>{
+    const o=84+i*50;
+    const [a,b,c]=t;
+    const ux=b[0]-a[0],uy=b[1]-a[1],uz=b[2]-a[2],vx=c[0]-a[0],vy=c[1]-a[1],vz=c[2]-a[2];
+    let nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx;
+    const l=Math.hypot(nx,ny,nz)||1;nx/=l;ny/=l;nz/=l;
+    [nx,ny,nz,...a,...b,...c].forEach((v,j)=>dv.setFloat32(o+j*4,v,true));
+  });
+  const blob=new Blob([buf],{type:"model/stl"});
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(blob);
+  a.download="modificador-inserto-"+$("size").value.replace(".","_")+"-d"+d.toFixed(2)+".stl";
+  a.click();URL.revokeObjectURL(a.href);
+}
+["winOffset","count","spacing","modHeight","screwD"].forEach(id=>$(id).addEventListener("input",modParams));
+$("size").addEventListener("change",()=>{
+  const thread=parseFloat($("size").value.replace("V",""))||3;
+  $("screwD").value=(thread+0.4).toFixed(1);
+  modParams();});
+$("comp").addEventListener("input",modParams);
+$("downloadStl").addEventListener("click",downloadModifier);
+modParams();
+</script>
+</body>
+</html>

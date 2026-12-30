@@ -1,0 +1,2366 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Configurador 3D - Bola de Navidad Giratoria (Núcleo Estrella Fusionado)</title>
+  <script src="vendor/tailwind.js"></script>
+  <script src="vendor/lucide.min.js"></script>
+  <script src="vendor/three.min.js"></script>
+  <script src="vendor/OrbitControls.js"></script>
+  <script src="vendor/RoomEnvironment.js"></script>
+  <script src="vendor/jszip.min.js"></script>
+  
+  
+  
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+    }
+    input[type="range"] {
+      height: 5px;
+      border-radius: 999px;
+      cursor: pointer;
+    }
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0f172a;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #334155;
+      border-radius: 999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #475569;
+    }
+  </style>
+<style>@font-face{font-family:'Archivo Black';src:url('vendor/fonts/archivo-black.ttf')}@font-face{font-family:'Bebas Neue';src:url('vendor/fonts/bebas-neue.ttf')}@font-face{font-family:'Fredoka';src:url('vendor/fonts/fredoka.ttf')}@font-face{font-family:'Montserrat';src:url('vendor/fonts/montserrat.ttf')}@font-face{font-family:'Orbitron';src:url('vendor/fonts/orbitron.ttf')}@font-face{font-family:'Oswald';src:url('vendor/fonts/oswald.ttf')}@font-face{font-family:'Roboto Slab';src:url('vendor/fonts/roboto-slab.ttf')}@font-face{font-family:'Space Mono';src:url('vendor/fonts/space-mono.ttf')}</style></head>
+<body class="bg-slate-950 text-slate-100 antialiased selection:bg-emerald-500/30 overflow-x-hidden">
+  <!-- Notificación flotante sin alert() -->
+  <div id="toast-box" class="fixed bottom-4 right-4 z-50 pointer-events-none opacity-0 translate-y-2 transition-all duration-300 bg-slate-900/95 border border-emerald-500/50 text-slate-100 px-4 py-2.5 rounded-xl shadow-2xl text-xs font-medium flex items-center gap-2">
+    <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-400 shrink-0"></i>
+    <span id="toast-text">Listo</span>
+  </div>
+
+  <!-- Overlay arrastrar y soltar para restaurar TXT -->
+  <div id="drop-overlay" class="fixed inset-0 z-50 hidden bg-slate-950/85 backdrop-blur-sm border-4 border-dashed border-emerald-400 m-4 rounded-2xl flex flex-col items-center justify-center pointer-events-none">
+    <i data-lucide="file-up" class="w-12 h-12 text-emerald-400 mb-3"></i>
+    <p class="text-lg font-bold text-white">Suelta aquí tu archivo parametros-bola-navidad.txt</p>
+    <p class="text-xs text-slate-400 mt-1">Se restaurarán todas las cotas Pitch-Driven, holguras, estrella fusionada y tipografía</p>
+  </div>
+
+  <div id="app" class="min-h-screen flex flex-col">
+    <!-- Barra superior -->
+    <header class="h-14 border-b border-slate-800 bg-slate-900/95 px-3 sm:px-4 flex items-center justify-between gap-2 shrink-0">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-8 h-8 rounded-xl bg-emerald-500/15 border border-emerald-500/40 flex items-center justify-center shrink-0">
+          <i data-lucide="snowflake" class="w-4 h-4 text-emerald-400"></i>
+        </div>
+        <div class="min-w-0">
+          <h1 class="text-xs sm:text-sm md:text-base font-bold truncate text-white">
+            Configurador 3D - Bola de Navidad Giratoria Multi-Eje
+          </h1>
+          <p class="text-[10px] text-slate-400 hidden sm:block">
+            Arquitectura K + 2 cuerpos · Rodillos diábolo Pitch-Driven · Núcleo Estrella fusionado 100% rígido
+          </p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 shrink-0">
+        <button id="btn-export-txt" type="button" class="hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium transition">
+          <i data-lucide="file-text" class="w-3.5 h-3.5 text-emerald-400"></i>
+          <span>Guardar TXT</span>
+        </button>
+        <label class="cursor-pointer inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium transition">
+          <i data-lucide="upload" class="w-3.5 h-3.5 text-sky-400"></i>
+          <span>Importar TXT</span>
+          <input id="input-import-txt" type="file" accept=".txt,text/plain" class="hidden" />
+        </label>
+        <button id="btn-reset-params" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium transition">
+          <i data-lucide="rotate-ccw" class="w-3.5 h-3.5 text-amber-400"></i>
+          <span class="hidden sm:inline">Restablecer</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Cuerpo principal -->
+    <div class="flex-1 grid grid-cols-1 md:grid-cols-12 min-h-0 h-[calc(100vh-3.5rem)] overflow-hidden">
+      <!-- Panel lateral simplificado en 3 pestañas -->
+      <aside class="md:col-span-5 lg:col-span-4 xl:col-span-3 border-b md:border-b-0 md:border-r border-slate-800 bg-slate-900/70 flex flex-col min-h-0 max-h-[46vh] md:max-h-full">
+        <div class="grid grid-cols-3 border-b border-slate-800 text-[11px] font-semibold shrink-0">
+          <button data-tab="rodillos" type="button" class="tab-btn py-3 px-2 border-b-2 border-emerald-400 text-emerald-300 bg-slate-900 transition truncate">
+            1. Rodillos y Pistas
+          </button>
+          <button data-tab="estrella" type="button" class="tab-btn py-3 px-2 border-b-2 border-transparent text-slate-400 hover:text-slate-200 transition truncate">
+            2. Estrella y Texto
+          </button>
+          <button data-tab="exportar" type="button" class="tab-btn py-3 px-2 border-b-2 border-transparent text-slate-400 hover:text-slate-200 transition truncate">
+            3. Simular y Exportar
+          </button>
+        </div>
+
+        <div class="p-4 space-y-4 overflow-y-auto flex-1 text-xs">
+          <!-- PESTAÑA 1: Rodillos y Pistas -->
+          <section id="panel-rodillos" class="tab-panel space-y-4">
+            <!-- Tarjeta Pitch-Driven y estabilidad D_rodillo / H -->
+            <div id="stability-card" class="p-3 rounded-xl bg-emerald-950/35 border border-emerald-500/40 space-y-2">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-[11px] font-semibold text-slate-200">Estabilidad rodillo (D / H):</span>
+                <span id="stability-ratio-badge" class="font-mono text-xs font-bold text-emerald-400">0.78</span>
+              </div>
+              <p id="stability-desc" class="text-[10px] text-slate-300 leading-relaxed">
+                R_pitch: <strong class="font-mono text-white">12.31 mm</strong> · Ø exterior bola resultante: <strong class="font-mono text-emerald-300">38.78 mm</strong>.
+              </p>
+              <div class="pt-1 flex items-center justify-between gap-2 border-t border-slate-700/60">
+                <span id="aspect-status-label" class="text-[10px] text-slate-300">Optimizar K y D para R_pitch ideal</span>
+                <button id="btn-auto-k" type="button" class="px-2.5 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/35 border border-emerald-500/50 text-emerald-200 text-[10px] font-semibold transition shrink-0">
+                  Auto-ajustar K óptimo
+                </button>
+              </div>
+            </div>
+
+            <!-- Parámetros maestros Pitch-Driven -->
+            <div class="bg-slate-950/60 p-3 rounded-xl border border-slate-800/80 space-y-3">
+              <p class="text-[11px] font-semibold text-emerald-400 uppercase tracking-wider">Corona de Rodillos Tangentes</p>
+
+              <div>
+                <div class="flex justify-between mb-1">
+                  <label for="capsuleCount" class="text-slate-300 font-medium">Nº rodillos / barriles (K)</label>
+                  <span id="val-capsuleCount" class="font-mono text-emerald-400">10</span>
+                </div>
+                <input id="capsuleCount" type="range" min="6" max="18" step="1" value="10" class="w-full accent-emerald-400" />
+              </div>
+
+              <div>
+                <div class="flex justify-between mb-1">
+                  <label for="rollerDiameter" class="text-slate-300 font-medium">Diámetro base rodillo (mm)</label>
+                  <span id="val-rollerDiameter" class="font-mono text-emerald-400">7.4</span>
+                </div>
+                <input id="rollerDiameter" type="range" min="4.5" max="10.0" step="0.1" value="7.4" class="w-full accent-emerald-400" />
+              </div>
+
+              <div>
+                <div class="flex justify-between mb-1">
+                  <label for="capsuleGap" class="text-slate-300 font-medium">Holgura tangencial entre rodillos (mm)</label>
+                  <span id="val-capsuleGap" class="font-mono text-emerald-400">0.18</span>
+                </div>
+                <input id="capsuleGap" type="range" min="0.00" max="0.60" step="0.02" value="0.18" class="w-full accent-emerald-400" />
+              </div>
+
+              <div>
+                <div class="flex justify-between mb-1">
+                  <label for="printClearance" class="text-slate-300 font-medium">Holgura radial pistas (mm)</label>
+                  <span id="val-printClearance" class="font-mono text-emerald-400">0.18</span>
+                </div>
+                <input id="printClearance" type="range" min="0.12" max="0.40" step="0.01" value="0.18" class="w-full accent-emerald-400" />
+              </div>
+
+              <div>
+                <div class="flex justify-between mb-1">
+                  <label for="retentionAngle" class="text-slate-300 font-medium">Ángulo garganta diábolo (°)</label>
+                  <span id="val-retentionAngle" class="font-mono text-emerald-400">42°</span>
+                </div>
+                <input id="retentionAngle" type="range" min="25" max="45" step="1" value="42" class="w-full accent-emerald-400" />
+              </div>
+
+              <div>
+                <div class="flex justify-between mb-1">
+                  <label for="innerChamfer" class="text-slate-300 font-medium">Chaflán rodillos y pistas int. Z=0/H (mm)</label>
+                  <span id="val-innerChamfer" class="font-mono text-emerald-400">0.10</span>
+                </div>
+                <input id="innerChamfer" type="range" min="0.00" max="0.60" step="0.02" value="0.10" class="w-full accent-emerald-400" />
+              </div>
+            </div>
+
+            <!-- Estator exterior y casquillo (+Y) -->
+            <div class="bg-slate-950/60 p-3 rounded-xl border border-slate-800/80 space-y-3">
+              <div class="flex items-center justify-between">
+                <p class="text-[11px] font-semibold text-emerald-400 uppercase tracking-wider">Estator Exterior y Casquillo</p>
+                <span id="badge-outerDiameterResult" class="px-2 py-0.5 rounded-md bg-slate-800 border border-slate-700 text-[10px] font-mono text-amber-300">Ø 39.89 mm</span>
+              </div>
+
+              <div class="grid grid-cols-2 gap-2.5">
+                <div>
+                  <div class="flex justify-between mb-1">
+                    <label for="thicknessZ" class="text-slate-300 font-medium">Altura Z (mm)</label>
+                    <span id="val-thicknessZ" class="font-mono text-emerald-400">8.0</span>
+                  </div>
+                  <input id="thicknessZ" type="range" min="6.0" max="12.0" step="0.2" value="8.0" class="w-full accent-emerald-400" />
+                </div>
+                <div>
+                  <div class="flex justify-between mb-1">
+                    <label for="statorWallWidth" class="text-slate-300 font-medium">Grosor aro (mm)</label>
+                    <span id="val-statorWallWidth" class="font-mono text-emerald-400">3.8</span>
+                  </div>
+                  <input id="statorWallWidth" type="range" min="2.8" max="6.0" step="0.1" value="3.8" class="w-full accent-emerald-400" />
+                </div>
+              </div>
+
+              <div class="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label for="shellStyle" class="block text-slate-300 font-medium mb-1">Estilo exterior</label>
+                  <select id="shellStyle" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5 text-slate-100">
+                    <option value="smooth">Liso</option>
+                    <option value="fluted" selected>Festoneado (estrías)</option>
+                    <option value="faceted">Poligonal facetado</option>
+                  </select>
+                </div>
+                <div>
+                  <label for="fluteCount" class="block text-slate-300 font-medium mb-1">Nº estrías / caras</label>
+                  <input id="fluteCount" type="number" min="8" max="48" value="22" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-1.5 text-slate-100" />
+                </div>
+              </div>
+
+              <div>
+                <div class="flex justify-between mb-1">
+                  <label for="rimChamfer" class="text-slate-300 font-medium">Chaflán exterior Z=0 y Z=H (mm)</label>
+                  <span id="val-rimChamfer" class="font-mono text-emerald-400">0.20</span>
+                </div>
+                <input id="rimChamfer" type="range" min="0.00" max="1.20" step="0.05" value="0.20" class="w-full accent-emerald-400" />
+              </div>
+
+              <div class="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label for="capStyle" class="block text-slate-300 font-medium mb-1">Casquillo (+Y)</label>
+                  <select id="capStyle" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5 text-slate-100">
+                    <option value="classic">Clásico</option>
+                    <option value="scalloped" selected>Festoneado</option>
+                    <option value="stepped">Escalonado</option>
+                    <option value="none">Sin casquillo</option>
+                  </select>
+                </div>
+                <div>
+                  <label for="hangerPreview" class="block text-slate-300 font-medium mb-1">Colgador visual</label>
+                  <select id="hangerPreview" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5 text-slate-100">
+                    <option value="double-ring" selected>Anilla doble</option>
+                    <option value="ribbon">Cordón</option>
+                    <option value="none">Ocultar</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-2 gap-2.5">
+                <div>
+                  <div class="flex justify-between mb-1">
+                    <label for="capHoleDiameter" class="text-slate-300 font-medium">Ø Agujero (mm)</label>
+                    <span id="val-capHoleDiameter" class="font-mono text-emerald-400">4.0</span>
+                  </div>
+                  <input id="capHoleDiameter" type="range" min="3.0" max="6.5" step="0.1" value="4.0" class="w-full accent-emerald-400" />
+                </div>
+                <div>
+                  <div class="flex justify-between mb-1">
+                    <label for="capInsertion" class="text-slate-300 font-medium">Fusión aro (mm)</label>
+                    <span id="val-capInsertion" class="font-mono text-emerald-400">3.4</span>
+                  </div>
+                  <input id="capInsertion" type="range" min="1.2" max="5.5" step="0.1" value="3.4" class="w-full accent-emerald-400" />
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- PESTAÑA 2: Estrella y Texto -->
+          <section id="panel-estrella" class="tab-panel hidden space-y-4">
+            <div class="bg-slate-950/60 p-3 rounded-xl border border-slate-800/80 space-y-3">
+              <p class="text-[11px] font-semibold text-emerald-400 uppercase tracking-wider">Núcleo Estrella Fusionado</p>
+
+              <div class="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label for="starPoints" class="block text-slate-300 font-medium mb-1">Puntas estrella</label>
+                  <select id="starPoints" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5 text-slate-100">
+                    <option value="4">4 puntas</option>
+                    <option value="5" selected>5 puntas</option>
+                    <option value="6">6 puntas</option>
+                    <option value="7">7 puntas</option>
+                    <option value="8">8 puntas</option>
+                  </select>
+                </div>
+                <div>
+                  <div class="flex justify-between mb-1">
+                    <label for="coreRimWidth" class="text-slate-300 font-medium">Grosor aro (mm)</label>
+                    <span id="val-coreRimWidth" class="font-mono text-emerald-400">2.2</span>
+                  </div>
+                  <input id="coreRimWidth" type="range" min="1.8" max="4.2" step="0.1" value="2.2" class="w-full accent-emerald-400" />
+                </div>
+              </div>
+
+              <div>
+                <div class="flex justify-between mb-1">
+                  <label for="starHubRatio" class="text-slate-300 font-medium">Profundidad valles estrella (%)</label>
+                  <span id="val-starHubRatio" class="font-mono text-emerald-400">52%</span>
+                </div>
+                <input id="starHubRatio" type="range" min="32" max="65" step="1" value="52" class="w-full accent-emerald-400" />
+              </div>
+
+              <div>
+                <div class="flex justify-between mb-1">
+                  <label for="starRoundness" class="text-slate-300 font-medium">Micro-chaflán puntas/valles (mm)</label>
+                  <span id="val-starRoundness" class="font-mono text-emerald-400">0.15</span>
+                </div>
+                <input id="starRoundness" type="range" min="0.00" max="0.60" step="0.02" value="0.15" class="w-full accent-emerald-400" />
+              </div>
+            </div>
+
+            <div class="bg-slate-950/60 p-3 rounded-xl border border-slate-800/80 space-y-3">
+              <p class="text-[11px] font-semibold text-amber-400 uppercase tracking-wider">Texto Multicolor (Modificador Z = H)</p>
+
+              <div class="grid grid-cols-3 gap-2">
+                <div class="col-span-2">
+                  <label for="ringText" class="block text-slate-300 font-medium mb-1">Texto en rodillos</label>
+                  <input id="ringText" type="text" maxlength="18" value="BON NADAL" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-1.5 text-slate-100 uppercase font-semibold" />
+                </div>
+                <div>
+                  <label for="starCenterChar" class="block text-slate-300 font-medium mb-1">Centro estrella</label>
+                  <input id="starCenterChar" type="text" maxlength="4" value="26" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-1.5 text-slate-100 text-center font-bold" />
+                </div>
+              </div>
+
+              <div class="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label for="fontFamily" class="block text-slate-300 font-medium mb-1">Tipografía</label>
+                  <select id="fontFamily" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5 text-slate-100">
+                    <option value="Montserrat" selected>Montserrat</option>
+                    <option value="Archivo Black">Archivo Black</option>
+                    <option value="Fredoka">Fredoka</option>
+                    <option value="Bebas Neue">Bebas Neue</option>
+                    <option value="Oswald">Oswald</option>
+                    <option value="Roboto Slab">Roboto Slab</option>
+                    <option value="Orbitron">Orbitron</option>
+                    <option value="Space Mono">Space Mono</option>
+                  </select>
+                </div>
+                <div>
+                  <label for="textOrientation" class="block text-slate-300 font-medium mb-1">Orientación letras</label>
+                  <select id="textOrientation" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5 text-slate-100">
+                    <option value="two-arcs" selected>Arco sup. + Arco inf.</option>
+                    <option value="radial-center">Radial hacia centro</option>
+                    <option value="tangential">Tangencial</option>
+                    <option value="upright">Vertical fija</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-2 gap-2.5">
+                <div>
+                  <div class="flex justify-between mb-1">
+                    <label for="letterScale" class="text-slate-300 font-medium">Tamaño letra (%)</label>
+                    <span id="val-letterScale" class="font-mono text-amber-300">92%</span>
+                  </div>
+                  <input id="letterScale" type="range" min="55" max="125" step="1" value="92" class="w-full accent-amber-400" />
+                </div>
+                <div>
+                  <div class="flex justify-between mb-1">
+                    <label for="letterSpacing" class="text-slate-300 font-medium">Factor ancho (%)</label>
+                    <span id="val-letterSpacing" class="font-mono text-amber-300">100%</span>
+                  </div>
+                  <input id="letterSpacing" type="range" min="75" max="125" step="1" value="100" class="w-full accent-amber-400" />
+                </div>
+              </div>
+
+              <div>
+                <div class="flex justify-between mb-1">
+                  <label for="modifierDepth" class="text-slate-300 font-medium">Profundidad modificador texto (mm)</label>
+                  <span id="val-modifierDepth" class="font-mono text-amber-300">0.8</span>
+                </div>
+                <input id="modifierDepth" type="range" min="0.4" max="2.4" step="0.1" value="0.8" class="w-full accent-amber-400" />
+              </div>
+
+              <label class="inline-flex items-center gap-2 text-slate-300 cursor-pointer pt-0.5">
+                <input id="reverseTextOrder" type="checkbox" class="accent-amber-400 rounded" />
+                <span>Invertir sentido de lectura</span>
+              </label>
+
+              <div class="grid grid-cols-2 gap-2.5 pt-2 border-t border-slate-800">
+                <label class="flex items-center justify-between bg-slate-900 px-2.5 py-1.5 rounded-lg border border-slate-800 cursor-pointer">
+                  <span class="text-slate-300">Color base</span>
+                  <input id="baseColor" type="color" value="#b91c1c" class="w-6 h-6 bg-transparent border-0 cursor-pointer" />
+                </label>
+                <label class="flex items-center justify-between bg-slate-900 px-2.5 py-1.5 rounded-lg border border-slate-800 cursor-pointer">
+                  <span class="text-slate-300">Color texto</span>
+                  <input id="textColor" type="color" value="#facc15" class="w-6 h-6 bg-transparent border-0 cursor-pointer" />
+                </label>
+              </div>
+            </div>
+          </section>
+
+          <!-- PESTAÑA 3: Simular y Exportar -->
+          <section id="panel-exportar" class="tab-panel hidden space-y-4">
+            <div class="grid grid-cols-2 gap-1.5">
+              <button data-view="iso" type="button" class="view-btn py-2 px-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] font-medium transition">Isométrica</button>
+              <button data-view="top-z" type="button" class="view-btn py-2 px-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] font-medium transition">Planta Z+</button>
+              <button data-view="section-x" type="button" class="view-btn py-2 px-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] font-medium transition">Sección X</button>
+              <button data-view="explode" type="button" class="view-btn py-2 px-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] font-medium transition">Explosión</button>
+            </div>
+
+            <div class="space-y-3 bg-slate-950/60 p-3 rounded-xl border border-slate-800">
+              <div class="flex items-center justify-between">
+                <span class="text-slate-200 font-semibold">Simulador Cinemático</span>
+                <button id="btn-toggle-sim" type="button" class="px-2.5 py-1 rounded-lg bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 text-[11px] font-semibold hover:bg-emerald-500/30 transition">
+                  Pausar / Reanudar
+                </button>
+              </div>
+              <div>
+                <div class="flex justify-between mb-1">
+                  <label for="simStarSpeed" class="text-slate-400">Velocidad núcleo estrella</label>
+                  <span id="val-simStarSpeed" class="font-mono text-slate-300">1.0x</span>
+                </div>
+                <input id="simStarSpeed" type="range" min="-3" max="3" step="0.2" value="1.0" class="w-full accent-emerald-400" />
+              </div>
+              <div>
+                <div class="flex justify-between mb-1">
+                  <label for="simBearingSpeed" class="text-slate-400">Velocidad giro rodillos</label>
+                  <span id="val-simBearingSpeed" class="font-mono text-slate-300">-0.8x</span>
+                </div>
+                <input id="simBearingSpeed" type="range" min="-3" max="3" step="0.2" value="-0.8" class="w-full accent-emerald-400" />
+              </div>
+              <div>
+                <div class="flex justify-between mb-1">
+                  <label for="explodeAmount" class="text-slate-400">Vista explosiva (K + 2 cuerpos)</label>
+                  <span id="val-explodeAmount" class="font-mono text-slate-300">0%</span>
+                </div>
+                <input id="explodeAmount" type="range" min="0" max="100" step="1" value="0" class="w-full accent-emerald-400" />
+              </div>
+              <div>
+                <div class="flex justify-between mb-1">
+                  <label for="sectionCutZ" class="text-slate-400">Corte transversal Z</label>
+                  <span id="val-sectionCutZ" class="font-mono text-slate-300">100%</span>
+                </div>
+                <input id="sectionCutZ" type="range" min="15" max="100" step="1" value="100" class="w-full accent-emerald-400" />
+              </div>
+              <label class="inline-flex items-center gap-2 text-slate-300 cursor-pointer pt-1">
+                <input id="wireframeToggle" type="checkbox" class="accent-emerald-400 rounded" />
+                <span>Ver malla triangular (Wireframe)</span>
+              </label>
+            </div>
+
+            <div class="space-y-2">
+              <button id="btn-export-base" type="button" class="w-full py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold flex items-center justify-center gap-2 shadow-lg shadow-emerald-950/50 transition">
+                <i data-lucide="box" class="w-4 h-4"></i>
+                <span>Descargar STL Base (bola-navidad-base.stl)</span>
+              </button>
+              <button id="btn-export-modifier" type="button" class="w-full py-2.5 px-3 rounded-xl bg-amber-600 hover:bg-amber-500 text-white font-semibold flex items-center justify-center gap-2 shadow-lg shadow-amber-950/50 transition">
+                <i data-lucide="layers" class="w-4 h-4"></i>
+                <span>Descargar Modificador (texto)</span>
+              </button>
+              <button id="btn-export-zip" type="button" class="w-full py-2.5 px-3 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-semibold flex items-center justify-center gap-2 shadow-lg shadow-sky-950/50 transition">
+                <i data-lucide="archive" class="w-4 h-4"></i>
+                <span>Pack OrcaSlicer / Bambu (.ZIP)</span>
+              </button>
+            </div>
+          </section>
+        </div>
+      </aside>
+
+      <!-- Visor 3D -->
+      <main class="md:col-span-7 lg:col-span-8 xl:col-span-9 relative bg-slate-950 flex flex-col min-h-0 h-full">
+        <div id="viewport-3d-container" class="w-full h-full relative select-none overflow-hidden">
+          <div id="threejs-canvas-mount" class="w-full h-full"></div>
+
+          <!-- Estado Manifold en tiempo real -->
+          <div id="manifold-status-badge" class="absolute top-3 left-3 bg-slate-900/90 backdrop-blur-md border border-emerald-500/40 text-emerald-300 px-3 py-1.5 rounded-xl text-[11px] font-mono flex items-center gap-2 shadow-lg">
+            <span id="manifold-dot" class="w-2 h-2 rounded-full bg-emerald-400"></span>
+            <span id="manifold-status-text">Watertight Manifold · 0 aristas abiertas · 0 no-manifold</span>
+          </div>
+
+          <!-- Controles rápidos del visor -->
+          <div class="flex flex-wrap absolute top-3 right-3 bg-slate-900/85 backdrop-blur-md border border-slate-800 rounded-xl p-1 gap-1 text-[11px]">
+            <button data-view="iso" type="button" class="view-btn px-2 py-1 rounded-lg hover:bg-slate-800 text-slate-300 transition">Isométrica</button>
+            <button data-view="top-z" type="button" class="view-btn px-2 py-1 rounded-lg hover:bg-slate-800 text-slate-300 transition">Planta Z+</button>
+            <button data-view="section-x" type="button" class="view-btn px-2 py-1 rounded-lg hover:bg-slate-800 text-slate-300 transition">Sección X</button>
+            <button data-view="explode" type="button" class="view-btn px-2 py-1 rounded-lg hover:bg-slate-800 text-slate-300 transition">Explosión</button>
+            <button id="btn-viewport-pause" type="button" class="px-2.5 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 font-semibold transition">Pausar</button>
+          </div>
+
+          <!-- Métricas estructurales Pitch-Driven en tiempo real -->
+          <div id="geometry-metrics-overlay" class="absolute bottom-3 left-3 right-3 bg-slate-900/90 backdrop-blur-md border border-slate-800 rounded-xl px-3.5 py-2 text-[11px] font-mono text-slate-300 flex flex-wrap gap-x-5 gap-y-1 shadow-lg"></div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <script type="module">
+    /**
+     * Parámetros por defecto para la arquitectura simplificada K + 2 cuerpos:
+     * 1. Estator exterior con casquillo
+     * 2. K rodillos diábolo tangentes en R_pitch
+     * 3. Núcleo Estrella Giratorio Macizo (aro de refuerzo + estrella central fusionados)
+     */
+    const DEFAULT_PARAMS = {
+      capsuleCount: 10,
+      rollerDiameter: 7.4,
+      capsuleGap: 0.18,
+      printClearance: 0.18,
+      retentionAngle: 42,
+      innerChamfer: 0.10,
+      thicknessZ: 8.0,
+      statorWallWidth: 3.8,
+      shellStyle: 'fluted',
+      fluteCount: 22,
+      rimChamfer: 0.20,
+      capStyle: 'scalloped',
+      capHoleDiameter: 4.0,
+      capInsertion: 3.4,
+      hangerPreview: 'double-ring',
+      starPoints: 5,
+      coreRimWidth: 2.2,
+      starHubRatio: 52,
+      starRoundness: 0.15,
+      starCenterChar: '26',
+      ringText: 'BON NADAL',
+      fontFamily: 'Montserrat',
+      textOrientation: 'two-arcs',
+      reverseTextOrder: false,
+      letterScale: 92,
+      letterSpacing: 100,
+      modifierDepth: 0.8,
+      baseColor: '#b91c1c',
+      textColor: '#facc15',
+      simStarSpeed: 1.0,
+      simBearingSpeed: -0.8,
+      explodeAmount: 0,
+      sectionCutZ: 100,
+      wireframeToggle: false
+    };
+
+    let state = { ...DEFAULT_PARAMS };
+    let simRunning = true;
+    let simTime = 0;
+
+    let scene = null;
+    let camera = null;
+    let renderer = null;
+    let controls = null;
+    let clippingPlaneZ = null;
+    let clippingPlaneX = null;
+    let sectionXActive = false;
+
+    let statorGroup = null;
+    let bearingGroup = null;
+    let starCoreGroup = null;
+    let modifierGroup = null;
+    let hangerGroup = null;
+    let rollerPivotList = [];
+    let exportedBaseGeometries = [];
+    let exportedModifierGeometries = [];
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const box = document.getElementById('toast-box');
+      const txt = document.getElementById('toast-text');
+      if (!box || !txt) return;
+      txt.textContent = msg;
+      box.classList.remove('opacity-0', 'translate-y-2');
+      box.classList.add('opacity-100', 'translate-y-0');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        box.classList.add('opacity-0', 'translate-y-2');
+        box.classList.remove('opacity-100', 'translate-y-0');
+      }, 2800);
+    }
+
+    function syncControlsFromState() {
+      const formatters = {
+        capsuleCount: (v) => `${v}`,
+        rollerDiameter: (v) => Number(v).toFixed(1),
+        capsuleGap: (v) => Number(v).toFixed(2),
+        printClearance: (v) => Number(v).toFixed(2),
+        retentionAngle: (v) => `${v}°`,
+        innerChamfer: (v) => Number(v).toFixed(2),
+        thicknessZ: (v) => Number(v).toFixed(1),
+        statorWallWidth: (v) => Number(v).toFixed(1),
+        rimChamfer: (v) => Number(v).toFixed(2),
+        capHoleDiameter: (v) => Number(v).toFixed(1),
+        capInsertion: (v) => Number(v).toFixed(1),
+        coreRimWidth: (v) => Number(v).toFixed(1),
+        starHubRatio: (v) => `${v}%`,
+        starRoundness: (v) => Number(v).toFixed(2),
+        letterScale: (v) => `${v}%`,
+        letterSpacing: (v) => `${v}%`,
+        modifierDepth: (v) => Number(v).toFixed(1),
+        simStarSpeed: (v) => `${Number(v).toFixed(1)}x`,
+        simBearingSpeed: (v) => `${Number(v).toFixed(1)}x`,
+        explodeAmount: (v) => `${v}%`,
+        sectionCutZ: (v) => `${v}%`
+      };
+
+      Object.keys(DEFAULT_PARAMS).forEach((key) => {
+        const el = document.getElementById(key);
+        if (el) {
+          if (el.type === 'checkbox') el.checked = Boolean(state[key]);
+          else el.value = state[key];
+        }
+        const valEl = document.getElementById(`val-${key}`);
+        if (valEl && formatters[key]) {
+          valEl.textContent = formatters[key](state[key]);
+        }
+      });
+    }
+
+    /**
+     * Perfil trapezoidal diábolo normalizado en Z ∈ [0, H] -> [0, 1]:
+     * - Bandas cilíndricas largas en pie y cabeza (22% H arriba y 22% H abajo) para guiado vertical estricto.
+     * - Rampas lineales hasta la meseta central alrededor de Z = H/2 (1.0 mm de altura).
+     */
+    function evalGrooveProfileZ(z, H) {
+      const bandZ = H * 0.22;
+      const flatHalf = Math.min(0.5, H * 0.08);
+      const midZ = H * 0.5;
+      const d = Math.abs(z - midZ);
+      if (d <= flatHalf) return 1.0;
+      const rampEnd = midZ - bandZ;
+      if (d >= rampEnd) return 0.0;
+      return 1.0 - (d - flatHalf) / Math.max(1e-4, rampEnd - flatHalf);
+    }
+
+    function rollerRadiusAtZ(z, H, rBase, grooveDepth, innerChamfer = 0.10) {
+      let r = Math.max(1.2, rBase - evalGrooveProfileZ(z, H) * grooveDepth);
+      // Chaflán independiente anti-pata de elefante en Z = 0 y Z = H de los rodillos
+      const rollerBevel = Math.min(Math.max(0, innerChamfer), H * 0.14);
+      if (rollerBevel > 1e-4) {
+        if (z < rollerBevel) {
+          r -= (1.0 - z / rollerBevel) * rollerBevel;
+        } else if (z > H - rollerBevel) {
+          r -= ((z - (H - rollerBevel)) / rollerBevel) * rollerBevel;
+        }
+      }
+      return Math.max(1.1, r);
+    }
+
+    /**
+     * Geometría cerrada Watertight Manifold de un rodillo diábolo con chaflán independiente en Z = 0 y Z = H.
+     */
+    function createPitchDrivenRollerGeometry({ rBase, grooveDepth, H, innerChamfer = 0.10 }) {
+      const radialSegs = 48;
+      const zSteps = 40;
+      const positions = [];
+      const indices = [];
+
+      // Centro tapa inferior Z = 0 (idx 0) y tapa superior Z = H (idx 1)
+      positions.push(0, 0, 0);
+      positions.push(0, 0, H);
+
+      const ringStarts = [];
+      for (let kz = 0; kz <= zSteps; kz++) {
+        const zk = (kz / zSteps) * H;
+        const rk = rollerRadiusAtZ(zk, H, rBase, grooveDepth, innerChamfer);
+        ringStarts.push(positions.length / 3);
+        for (let i = 0; i < radialSegs; i++) {
+          const ang = (i / radialSegs) * Math.PI * 2;
+          positions.push(rk * Math.cos(ang), rk * Math.sin(ang), zk);
+        }
+      }
+
+      // Tapa inferior Z = 0 (normal -Z)
+      const rBot = ringStarts[0];
+      for (let i = 0; i < radialSegs; i++) {
+        const iNext = (i + 1) % radialSegs;
+        indices.push(0, rBot + iNext, rBot + i);
+      }
+
+      // Tapa superior Z = H (normal +Z)
+      const rTop = ringStarts[zSteps];
+      for (let i = 0; i < radialSegs; i++) {
+        const iNext = (i + 1) % radialSegs;
+        indices.push(1, rTop + i, rTop + iNext);
+      }
+
+      // Pared lateral diábolo
+      for (let kz = 0; kz < zSteps; kz++) {
+        const r0 = ringStarts[kz];
+        const r1 = ringStarts[kz + 1];
+        for (let i = 0; i < radialSegs; i++) {
+          const iNext = (i + 1) % radialSegs;
+          const a = r0 + i;
+          const b = r0 + iNext;
+          const c = r1 + iNext;
+          const d = r1 + i;
+          indices.push(a, b, c);
+          indices.push(a, c, d);
+        }
+      }
+
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+      geo.setIndex(indices);
+      geo.computeVertexNormals();
+      return geo;
+    }
+
+    /**
+     * Geometría cerrada Watertight Manifold del estator exterior con pista interior diábolo
+     * y perfil exterior liso, festoneado o poligonal facetado con chaflán simétrico Z = 0 y Z = H
+     * más micro-chaflán anti-pata de elefante en la pista interior.
+     */
+    function createPitchDrivenStatorGeometry({
+      rOuter,
+      rPitch,
+      rBase,
+      grooveDepth,
+      printClearance,
+      H,
+      chamfer,
+      innerChamfer,
+      shellStyle,
+      fluteCount
+    }) {
+      const flutes = Math.max(8, Math.round(fluteCount));
+      const radialSegs = shellStyle === 'faceted' ? flutes : Math.max(144, flutes * 8);
+      const zSteps = 40;
+      const chEdge = chamfer > 0 ? Math.min(chamfer, H * 0.14) : 0;
+      const trackBevel = Math.min(Math.max(0, innerChamfer), H * 0.14);
+
+      const evalOuterRadius = (ang, z) => {
+        let r = rOuter;
+        if (shellStyle === 'fluted') {
+          const amp = Math.min(1.05, rOuter * 0.032);
+          r = rOuter - amp * 0.5 * (1 - Math.cos(flutes * ang));
+        }
+        if (chEdge > 1e-4) {
+          if (z < chEdge) {
+            const t = 1.0 - z / chEdge;
+            r -= t * chEdge;
+          } else if (z > H - chEdge) {
+            const t = (z - (H - chEdge)) / chEdge;
+            r -= t * chEdge;
+          }
+        }
+        return r;
+      };
+
+      const evalInnerRadius = (z) => {
+        const rNomZ = Math.max(1.2, rBase - evalGrooveProfileZ(z, H) * grooveDepth);
+        let rIn = rPitch + rNomZ + printClearance;
+        if (trackBevel > 1e-4) {
+          if (z < trackBevel) {
+            rIn += (1.0 - z / trackBevel) * trackBevel;
+          } else if (z > H - trackBevel) {
+            rIn += ((z - (H - trackBevel)) / trackBevel) * trackBevel;
+          }
+        }
+        return rIn;
+      };
+
+      const positions = [];
+      const indices = [];
+      const outerRings = [];
+      const innerRings = [];
+
+      for (let kz = 0; kz <= zSteps; kz++) {
+        const zk = (kz / zSteps) * H;
+        const rIn = evalInnerRadius(zk);
+
+        outerRings.push(positions.length / 3);
+        for (let i = 0; i < radialSegs; i++) {
+          const ang = (i / radialSegs) * Math.PI * 2;
+          const rOut = evalOuterRadius(ang, zk);
+          positions.push(rOut * Math.cos(ang), rOut * Math.sin(ang), zk);
+        }
+
+        innerRings.push(positions.length / 3);
+        for (let i = 0; i < radialSegs; i++) {
+          const ang = (i / radialSegs) * Math.PI * 2;
+          positions.push(rIn * Math.cos(ang), rIn * Math.sin(ang), zk);
+        }
+      }
+
+      // Tapa inferior Z = 0 (normal -Z)
+      const oBot = outerRings[0];
+      const iBot = innerRings[0];
+      for (let i = 0; i < radialSegs; i++) {
+        const iNext = (i + 1) % radialSegs;
+        indices.push(oBot + i, iBot + i, iBot + iNext);
+        indices.push(oBot + i, iBot + iNext, oBot + iNext);
+      }
+
+      // Tapa superior Z = H (normal +Z)
+      const oTop = outerRings[zSteps];
+      const iTop = innerRings[zSteps];
+      for (let i = 0; i < radialSegs; i++) {
+        const iNext = (i + 1) % radialSegs;
+        indices.push(oTop + i, oTop + iNext, iTop + iNext);
+        indices.push(oTop + i, iTop + iNext, iTop + i);
+      }
+
+      // Pared exterior e interior
+      for (let kz = 0; kz < zSteps; kz++) {
+        const o0 = outerRings[kz], o1 = outerRings[kz + 1];
+        const in0 = innerRings[kz], in1 = innerRings[kz + 1];
+        for (let i = 0; i < radialSegs; i++) {
+          const iNext = (i + 1) % radialSegs;
+          indices.push(o0 + i, o0 + iNext, o1 + iNext);
+          indices.push(o0 + i, o1 + iNext, o1 + i);
+
+          indices.push(in0 + i, in1 + iNext, in0 + iNext);
+          indices.push(in0 + i, in1 + i, in1 + iNext);
+        }
+      }
+
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+      geo.setIndex(indices);
+      geo.computeVertexNormals();
+      return geo;
+    }
+
+    /**
+     * Geometría cerrada Watertight Manifold del casquillo superior (+Y) con paso libre para anilla
+     * y fusión sólida dentro del aro exterior sin invadir la pista de los rodillos.
+     */
+    function createOrnamentCapGeometry({
+      rOuter,
+      rEstatorInBase,
+      H,
+      chamfer,
+      capStyle,
+      capHoleDiameter,
+      capInsertion
+    }) {
+      if (capStyle === 'none') return null;
+
+      const rHole = Math.max(1.5, capHoleDiameter * 0.5);
+      const wall = capStyle === 'stepped' ? 2.4 : capStyle === 'scalloped' ? 2.6 : 2.1;
+      const rCapOut = rHole + wall;
+      const maxInsert = Math.max(0.8, (rOuter - rEstatorInBase) * 0.65);
+      const insert = Math.min(Math.max(0.6, capInsertion), maxInsert);
+      const yCenter = rOuter + rCapOut - insert;
+      const capH = H;
+      const chEdge = chamfer > 0 ? Math.min(chamfer, capH * 0.14, wall * 0.35) : 0;
+
+      const segs = capStyle === 'scalloped' ? 72 : 56;
+      const baseOuterR = new Float32Array(segs);
+      for (let i = 0; i < segs; i++) {
+        const ang = (i / segs) * Math.PI * 2;
+        let r = rCapOut;
+        if (capStyle === 'scalloped') {
+          r += 0.32 * Math.cos(10 * ang);
+        } else if (capStyle === 'stepped') {
+          r += ang > 0 && ang < Math.PI ? 0.35 : 0.0;
+        }
+        baseOuterR[i] = r;
+      }
+
+      const zLevels = chEdge > 1e-4 ? [0, chEdge, capH - chEdge, capH] : [0, capH];
+      const zSteps = zLevels.length - 1;
+      const positions = [];
+      const indices = [];
+      const outerRings = [];
+      const holeRings = [];
+
+      for (let kz = 0; kz <= zSteps; kz++) {
+        const zk = zLevels[kz];
+        let bevelOffset = 0;
+        if (chEdge > 1e-4) {
+          if (zk < chEdge) bevelOffset = (1.0 - zk / chEdge) * chEdge;
+          else if (zk > capH - chEdge) bevelOffset = ((zk - (capH - chEdge)) / chEdge) * chEdge;
+        }
+
+        outerRings.push(positions.length / 3);
+        for (let i = 0; i < segs; i++) {
+          const ang = (i / segs) * Math.PI * 2;
+          const rOut = Math.max(rHole + 0.4, baseOuterR[i] - bevelOffset);
+          positions.push(rOut * Math.cos(ang), yCenter + rOut * Math.sin(ang), zk);
+        }
+
+        holeRings.push(positions.length / 3);
+        const rIn = rHole + bevelOffset;
+        for (let i = 0; i < segs; i++) {
+          const ang = (i / segs) * Math.PI * 2;
+          positions.push(rIn * Math.cos(ang), yCenter + rIn * Math.sin(ang), zk);
+        }
+      }
+
+      // Tapa inferior Z = 0 (normal -Z)
+      const oBot = outerRings[0];
+      const hBot = holeRings[0];
+      for (let i = 0; i < segs; i++) {
+        const iNext = (i + 1) % segs;
+        indices.push(oBot + i, hBot + i, hBot + iNext);
+        indices.push(oBot + i, hBot + iNext, oBot + iNext);
+      }
+
+      // Tapa superior Z = H (normal +Z)
+      const oTop = outerRings[zSteps];
+      const hTop = holeRings[zSteps];
+      for (let i = 0; i < segs; i++) {
+        const iNext = (i + 1) % segs;
+        indices.push(oTop + i, oTop + iNext, hTop + iNext);
+        indices.push(oTop + i, hTop + iNext, hTop + i);
+      }
+
+      // Paredes lateral exterior y del agujero pasante con chaflanes en Z = 0 y Z = H
+      for (let kz = 0; kz < zSteps; kz++) {
+        const o0 = outerRings[kz], o1 = outerRings[kz + 1];
+        const h0 = holeRings[kz], h1 = holeRings[kz + 1];
+        for (let i = 0; i < segs; i++) {
+          const iNext = (i + 1) % segs;
+          indices.push(o0 + i, o0 + iNext, o1 + iNext);
+          indices.push(o0 + i, o1 + iNext, o1 + i);
+
+          indices.push(h0 + i, h1 + iNext, h0 + iNext);
+          indices.push(h0 + i, h1 + i, h1 + iNext);
+        }
+      }
+
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+      geo.setIndex(indices);
+      geo.computeVertexNormals();
+
+      return { geo, rHole, wall, yCenter, capH };
+    }
+
+    /**
+     * Genera una geometría de visualización con normales nítidas (creased normals).
+     */
+    function createCrispDisplayGeometry(indexedGeo, creaseAngleDeg = 34) {
+      if (!indexedGeo) return null;
+      const nonIdx = indexedGeo.index ? indexedGeo.toNonIndexed() : indexedGeo.clone();
+      const pos = nonIdx.getAttribute('position');
+      if (!pos) return nonIdx;
+
+      const vCount = pos.count;
+      const triCount = Math.floor(vCount / 3);
+      const faceNormals = new Float32Array(triCount * 3);
+      const vA = new THREE.Vector3(), vB = new THREE.Vector3(), vC = new THREE.Vector3();
+      const cb = new THREE.Vector3(), ab = new THREE.Vector3();
+
+      for (let t = 0; t < triCount; t++) {
+        vA.fromBufferAttribute(pos, t * 3);
+        vB.fromBufferAttribute(pos, t * 3 + 1);
+        vC.fromBufferAttribute(pos, t * 3 + 2);
+        cb.subVectors(vC, vB);
+        ab.subVectors(vA, vB);
+        cb.cross(ab);
+        const len = cb.length();
+        if (len > 1e-10) {
+          cb.divideScalar(len);
+        } else {
+          cb.set(0, 0, 1);
+        }
+        faceNormals[t * 3] = cb.x;
+        faceNormals[t * 3 + 1] = cb.y;
+        faceNormals[t * 3 + 2] = cb.z;
+      }
+
+      const cosThreshold = Math.cos((creaseAngleDeg * Math.PI) / 180);
+      const vertMap = new Map();
+      for (let i = 0; i < vCount; i++) {
+        const key = `${pos.getX(i).toFixed(4)},${pos.getY(i).toFixed(4)},${pos.getZ(i).toFixed(4)}`;
+        let list = vertMap.get(key);
+        if (!list) {
+          list = [];
+          vertMap.set(key, list);
+        }
+        list.push(i);
+      }
+
+      const normals = new Float32Array(vCount * 3);
+      for (let i = 0; i < vCount; i++) {
+        const t0 = Math.floor(i / 3);
+        const nx0 = faceNormals[t0 * 3];
+        const ny0 = faceNormals[t0 * 3 + 1];
+        const nz0 = faceNormals[t0 * 3 + 2];
+
+        if (Math.abs(nz0) > 0.996) {
+          normals[i * 3] = 0;
+          normals[i * 3 + 1] = 0;
+          normals[i * 3 + 2] = nz0 > 0 ? 1 : -1;
+          continue;
+        }
+
+        const key = `${pos.getX(i).toFixed(4)},${pos.getY(i).toFixed(4)},${pos.getZ(i).toFixed(4)}`;
+        const neighbors = vertMap.get(key) || [i];
+        let sx = 0, sy = 0, sz = 0;
+        for (const ni of neighbors) {
+          const nt = Math.floor(ni / 3);
+          const nx = faceNormals[nt * 3];
+          const ny = faceNormals[nt * 3 + 1];
+          const nz = faceNormals[nt * 3 + 2];
+          const dot = nx0 * nx + ny0 * ny + nz0 * nz;
+          if (dot >= cosThreshold) {
+            sx += nx;
+            sy += ny;
+            sz += nz;
+          }
+        }
+        const sLen = Math.hypot(sx, sy, sz) || 1;
+        normals[i * 3] = sx / sLen;
+        normals[i * 3 + 1] = sy / sLen;
+        normals[i * 3 + 2] = sz / sLen;
+      }
+
+      nonIdx.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
+      return nonIdx;
+    }
+
+    /**
+     * NÚCLEO ESTRELLA GIRATORIO MACIZO (Estrella poligonal clásica afilada + Aro de refuerzo).
+     */
+    function createFusedStarCoreGeometry(cfg) {
+      const {
+        rPitch,
+        rBase,
+        grooveDepth,
+        printClearance,
+        coreRimWidth,
+        starPoints,
+        starHubRatio,
+        starRoundness,
+        H,
+        innerChamfer
+      } = cfg;
+
+      const N = Math.max(4, Math.min(8, Math.round(starPoints)));
+      const rCoreOutBase = Math.max(4.5, rPitch - rBase - printClearance);
+      const rCoreOutMid = Math.max(4.5, rPitch - (rBase - grooveDepth) - printClearance);
+
+      const safeRimWidthBase = Math.max(1.8, Math.min(coreRimWidth, rCoreOutBase * 0.42));
+      const rRimInnerBase = Math.max(3.0, rCoreOutBase - safeRimWidthBase);
+      const rRimInnerMid = Math.max(3.0, Math.min(rRimInnerBase, rCoreOutMid - 1.8));
+
+      const rStarTip = rRimInnerBase + 0.55;
+      const valleyRatio = Math.max(0.32, Math.min(0.65, starHubRatio / 100));
+      const rStarValley = Math.max(1.9, rStarTip * valleyRatio);
+      const cornerRadius = Math.max(0.0, Math.min(0.6, Number(starRoundness)));
+      const trackBevel = Math.min(Math.max(0, innerChamfer), H * 0.14);
+      const zSteps = 40;
+      const sectorAngle = (Math.PI * 2) / N;
+      const halfSector = sectorAngle * 0.5;
+
+      const pTip = new THREE.Vector2(rStarTip, 0);
+      const pVal = new THREE.Vector2(rStarValley * Math.cos(halfSector), rStarValley * Math.sin(halfSector));
+      const seg = pVal.clone().sub(pTip);
+      const aCoef = seg.dot(seg);
+      const bCoef = 2 * pTip.dot(seg);
+      const cCoef = pTip.dot(pTip) - rRimInnerBase * rRimInnerBase;
+      const disc = Math.max(0, bCoef * bCoef - 4 * aCoef * cCoef);
+      const tCut = Math.max(0.05, Math.min(0.85, (-bCoef - Math.sqrt(disc)) / (2 * aCoef)));
+      const pCut = pTip.clone().lerp(pVal, tCut);
+      const phiCut = Math.max(0.06, Math.min(halfSector * 0.72, Math.atan2(pCut.y, pCut.x)));
+
+      const outerSegs = N * 28;
+      const arcSteps = 12;
+      const edgeSteps = 7;
+
+      const buildWindowContoursAtZ = (z) => {
+        const rRimIn = rRimInnerBase + evalGrooveProfileZ(z, H) * (rRimInnerMid - rRimInnerBase);
+        const windows = [];
+
+        for (let k = 0; k < N; k++) {
+          const angTipA = Math.PI * 0.5 + k * sectorAngle;
+          const angTipB = Math.PI * 0.5 + (k + 1) * sectorAngle;
+          const angVal = Math.PI * 0.5 + (k + 0.5) * sectorAngle;
+
+          const vCenter = new THREE.Vector2(rStarValley * Math.cos(angVal), rStarValley * Math.sin(angVal));
+          const pAStart = new THREE.Vector2(rRimIn * Math.cos(angTipA + phiCut), rRimIn * Math.sin(angTipA + phiCut));
+          const pBEnd = new THREE.Vector2(rRimIn * Math.cos(angTipB - phiCut), rRimIn * Math.sin(angTipB - phiCut));
+
+          const dA = vCenter.distanceTo(pAStart);
+          const dB = vCenter.distanceTo(pBEnd);
+          const trim = Math.min(cornerRadius, dA * 0.25, dB * 0.25);
+
+          const vLeft = trim > 0.01 ? vCenter.clone().lerp(pAStart, trim / dA) : vCenter.clone();
+          const vRight = trim > 0.01 ? vCenter.clone().lerp(pBEnd, trim / dB) : vCenter.clone();
+
+          const pts = [];
+          for (let s = 0; s <= arcSteps; s++) {
+            const t = s / arcSteps;
+            const ang = (angTipA + phiCut) + t * (sectorAngle - 2 * phiCut);
+            pts.push({ x: rRimIn * Math.cos(ang), y: rRimIn * Math.sin(ang) });
+          }
+          for (let s = 1; s <= edgeSteps; s++) {
+            const p = pBEnd.clone().lerp(vRight, s / edgeSteps);
+            pts.push({ x: p.x, y: p.y });
+          }
+          for (let s = 0; s < edgeSteps; s++) {
+            const p = vLeft.clone().lerp(pAStart, s / edgeSteps);
+            pts.push({ x: p.x, y: p.y });
+          }
+          windows.push(pts);
+        }
+        return windows;
+      };
+
+      const rOuterAtZ = (z) => {
+        const rNomZ = Math.max(1.2, rBase - evalGrooveProfileZ(z, H) * grooveDepth);
+        let rOut = Math.max(4.5, rPitch - rNomZ - printClearance);
+        if (trackBevel > 1e-4) {
+          if (z < trackBevel) {
+            const tCh = 1.0 - z / trackBevel;
+            rOut = Math.max(rRimInnerBase + 0.8, rOut - tCh * trackBevel);
+          } else if (z > H - trackBevel) {
+            const tCh = (z - (H - trackBevel)) / trackBevel;
+            rOut = Math.max(rRimInnerBase + 0.8, rOut - tCh * trackBevel);
+          }
+        }
+        return rOut;
+      };
+
+      const buildOuterContourAtZ = (z) => {
+        const rOut = rOuterAtZ(z);
+        const pts = [];
+        for (let i = 0; i < outerSegs; i++) {
+          const ang = (i / outerSegs) * Math.PI * 2;
+          pts.push({ x: rOut * Math.cos(ang), y: rOut * Math.sin(ang) });
+        }
+        return pts;
+      };
+
+      const positions = [];
+      const indices = [];
+
+      // 1) Tapa inferior Z = 0
+      const shapeBot = buildOuterContourAtZ(0).map((p) => new THREE.Vector2(p.x, p.y));
+      const holesBot = buildWindowContoursAtZ(0).map((w) => w.map((p) => new THREE.Vector2(p.x, p.y)));
+      const trisBot = THREE.ShapeUtils.triangulateShape(shapeBot, holesBot);
+
+      const botVertStart = positions.length / 3;
+      for (const p of shapeBot) positions.push(p.x, p.y, 0);
+      for (const h of holesBot) {
+        for (const p of h) positions.push(p.x, p.y, 0);
+      }
+      for (const [a, b, c] of trisBot) {
+        indices.push(botVertStart + a, botVertStart + c, botVertStart + b);
+      }
+
+      // 2) Tapa superior Z = H
+      const shapeTop = buildOuterContourAtZ(H).map((p) => new THREE.Vector2(p.x, p.y));
+      const holesTop = buildWindowContoursAtZ(H).map((w) => w.map((p) => new THREE.Vector2(p.x, p.y)));
+      const trisTop = THREE.ShapeUtils.triangulateShape(shapeTop, holesTop);
+
+      const topVertStart = positions.length / 3;
+      for (const p of shapeTop) positions.push(p.x, p.y, H);
+      for (const h of holesTop) {
+        for (const p of h) positions.push(p.x, p.y, H);
+      }
+      for (const [a, b, c] of trisTop) {
+        indices.push(topVertStart + a, topVertStart + b, topVertStart + c);
+      }
+
+      // 3) Pared exterior barrida
+      const outerRingStarts = new Array(zSteps + 1);
+      outerRingStarts[0] = botVertStart;
+      outerRingStarts[zSteps] = topVertStart;
+
+      for (let kz = 1; kz < zSteps; kz++) {
+        const zk = (kz / zSteps) * H;
+        const ringPts = buildOuterContourAtZ(zk);
+        outerRingStarts[kz] = positions.length / 3;
+        for (const p of ringPts) positions.push(p.x, p.y, zk);
+      }
+
+      for (let kz = 0; kz < zSteps; kz++) {
+        const r0 = outerRingStarts[kz];
+        const r1 = outerRingStarts[kz + 1];
+        for (let i = 0; i < outerSegs; i++) {
+          const iNext = (i + 1) % outerSegs;
+          const a = r0 + i;
+          const b = r0 + iNext;
+          const c = r1 + iNext;
+          const d = r1 + i;
+          indices.push(a, b, c);
+          indices.push(a, c, d);
+        }
+      }
+
+      // 4) Paredes interiores de las N ventanas caladas
+      const winLen = holesBot[0].length;
+      for (let wIdx = 0; wIdx < N; wIdx++) {
+        const winRingStarts = new Array(zSteps + 1);
+        winRingStarts[0] = botVertStart + outerSegs + wIdx * winLen;
+        winRingStarts[zSteps] = topVertStart + outerSegs + wIdx * winLen;
+
+        for (let kz = 1; kz < zSteps; kz++) {
+          const zk = (kz / zSteps) * H;
+          const wPts = buildWindowContoursAtZ(zk)[wIdx];
+          winRingStarts[kz] = positions.length / 3;
+          for (const p of wPts) positions.push(p.x, p.y, zk);
+        }
+
+        for (let kz = 0; kz < zSteps; kz++) {
+          const r0 = winRingStarts[kz];
+          const r1 = winRingStarts[kz + 1];
+          for (let i = 0; i < winLen; i++) {
+            const iNext = (i + 1) % winLen;
+            const a = r0 + i;
+            const b = r0 + iNext;
+            const c = r1 + iNext;
+            const d = r1 + i;
+            indices.push(a, c, b);
+            indices.push(a, d, c);
+          }
+        }
+      }
+
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+      geo.setIndex(indices);
+      geo.computeVertexNormals();
+
+      return {
+        geo,
+        rCoreOutBase,
+        rStarHub: rStarValley,
+        safeRimWidthBase
+      };
+    }
+
+    // Vectorización tipográfica para modificadores multicolor en Z = H
+    const glyphCache = new Map();
+    const glyphGeoCache = new Map();
+    const loadedFontFamilies = new Set();
+
+    function ensureFontLoaded(fontFamily) {
+      if (!fontFamily || loadedFontFamilies.has(fontFamily)) return;
+      if (document.fonts && typeof document.fonts.load === 'function') {
+        const spec = `700 96px "${fontFamily}"`;
+        if (document.fonts.check(spec)) {
+          loadedFontFamilies.add(fontFamily);
+          return;
+        }
+        document.fonts.load(spec).then(() => {
+          loadedFontFamilies.add(fontFamily);
+          for (const key of Array.from(glyphCache.keys())) {
+            if (key.startsWith(`${fontFamily}::`)) glyphCache.delete(key);
+          }
+          for (const key of Array.from(glyphGeoCache.keys())) {
+            if (key.startsWith(`${fontFamily}::`)) glyphGeoCache.delete(key);
+          }
+          rebuildOrnamentModel();
+        }).catch(() => {});
+      }
+    }
+
+    function extractMarchingSquaresLoops(grid, w, h, cx, cy, span) {
+      const segs = [];
+      const keyOf = (px, py) => `${Math.round(px * 2)},${Math.round(py * 2)}`;
+
+      for (let y = 0; y < h - 1; y++) {
+        for (let x = 0; x < w - 1; x++) {
+          const tl = grid[y * w + x];
+          const tr = grid[y * w + x + 1];
+          const br = grid[(y + 1) * w + x + 1];
+          const bl = grid[(y + 1) * w + x];
+          const code = (tl << 3) | (tr << 2) | (br << 1) | bl;
+          if (code === 0 || code === 15) continue;
+
+          const top = [x + 0.5, y];
+          const right = [x + 1, y + 0.5];
+          const bottom = [x + 0.5, y + 1];
+          const left = [x, y + 0.5];
+
+          switch (code) {
+            case 1: segs.push([left, bottom]); break;
+            case 2: segs.push([bottom, right]); break;
+            case 3: segs.push([left, right]); break;
+            case 4: segs.push([right, top]); break;
+            case 5: segs.push([left, top], [bottom, right]); break;
+            case 6: segs.push([bottom, top]); break;
+            case 7: segs.push([left, top]); break;
+            case 8: segs.push([top, left]); break;
+            case 9: segs.push([top, bottom]); break;
+            case 10: segs.push([top, right], [bottom, left]); break;
+            case 11: segs.push([top, right]); break;
+            case 12: segs.push([right, left]); break;
+            case 13: segs.push([right, bottom]); break;
+            case 14: segs.push([bottom, left]); break;
+          }
+        }
+      }
+
+      const nextMap = new Map();
+      for (let i = 0; i < segs.length; i++) {
+        const k = keyOf(segs[i][0][0], segs[i][0][1]);
+        let list = nextMap.get(k);
+        if (!list) {
+          list = [];
+          nextMap.set(k, list);
+        }
+        list.push(i);
+      }
+
+      const used = new Uint8Array(segs.length);
+      const loops = [];
+
+      for (let i = 0; i < segs.length; i++) {
+        if (used[i]) continue;
+        used[i] = 1;
+        const raw = [segs[i][0], segs[i][1]];
+        let curr = segs[i][1];
+        const startKey = keyOf(segs[i][0][0], segs[i][0][1]);
+        let guard = 0;
+
+        while (keyOf(curr[0], curr[1]) !== startKey && guard < 4000) {
+          guard++;
+          const candidates = nextMap.get(keyOf(curr[0], curr[1]));
+          if (!candidates) break;
+          let picked = -1;
+          for (const idx of candidates) {
+            if (!used[idx]) {
+              picked = idx;
+              break;
+            }
+          }
+          if (picked === -1) break;
+          used[picked] = 1;
+          curr = segs[picked][1];
+          raw.push(curr);
+        }
+
+        if (raw.length >= 6) {
+          const normPts = raw.map(([px, py]) => ({
+            x: (px - cx) / span,
+            y: -(py - cy) / span
+          }));
+          const simplified = simplifyRDP(normPts, 0.011);
+          if (simplified.length >= 3) loops.push(simplified);
+        }
+      }
+      return loops;
+    }
+
+    function rasterizeGlyphLoops(char, fontFamily) {
+      ensureFontLoaded(fontFamily);
+      const isFontReady = !document.fonts || document.fonts.check(`700 96px "${fontFamily}"`);
+      const cacheKey = `${fontFamily}::${char}`;
+      if (isFontReady && glyphCache.has(cacheKey)) return glyphCache.get(cacheKey);
+
+      const size = 160;
+      const canvas = document.createElement('canvas');
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext('2d');
+
+      ctx.fillStyle = '#000';
+      ctx.fillRect(0, 0, size, size);
+      ctx.fillStyle = '#fff';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = `700 ${Math.round(size * 0.62)}px "${fontFamily}", sans-serif`;
+      ctx.fillText(char, size * 0.5, size * 0.53);
+
+      const img = ctx.getImageData(0, 0, size, size).data;
+      const grid = new Uint8Array(size * size);
+      let minX = size, maxX = 0, minY = size, maxY = 0, count = 0;
+
+      for (let y = 2; y < size - 2; y++) {
+        for (let x = 2; x < size - 2; x++) {
+          if (img[(y * size + x) * 4] > 128) {
+            grid[y * size + x] = 1;
+            if (x < minX) minX = x;
+            if (x > maxX) maxX = x;
+            if (y < minY) minY = y;
+            if (y > maxY) maxY = y;
+            count++;
+          }
+        }
+      }
+
+      if (count < 8) {
+        if (isFontReady) glyphCache.set(cacheKey, []);
+        return [];
+      }
+
+      const cx = (minX + maxX) * 0.5;
+      const cy = (minY + maxY) * 0.5;
+      const span = Math.max(maxX - minX, maxY - minY, 10);
+      const loops = extractMarchingSquaresLoops(grid, size, size, cx, cy, span);
+
+      if (isFontReady) {
+        glyphCache.set(cacheKey, loops);
+      }
+      return loops;
+    }
+
+    function simplifyRDP(pts, eps) {
+      if (pts.length <= 4) return pts;
+      let maxDist = 0, index = 0;
+      const a = pts[0], b = pts[pts.length - 1];
+      for (let i = 1; i < pts.length - 1; i++) {
+        const d = pointLineDist(pts[i], a, b);
+        if (d > maxDist) {
+          maxDist = d;
+          index = i;
+        }
+      }
+      if (maxDist > eps) {
+        const left = simplifyRDP(pts.slice(0, index + 1), eps);
+        const right = simplifyRDP(pts.slice(index), eps);
+        return left.slice(0, -1).concat(right);
+      }
+      return [a, b];
+    }
+
+    function pointLineDist(p, a, b) {
+      const dx = b.x - a.x, dy = b.y - a.y;
+      const lenSq = dx * dx + dy * dy;
+      if (lenSq === 0) return Math.hypot(p.x - a.x, p.y - a.y);
+      const t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / lenSq));
+      return Math.hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy));
+    }
+
+    function pointInPoly(pt, poly) {
+      let inside = false;
+      for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+        const xi = poly[i].x, yi = poly[i].y;
+        const xj = poly[j].x, yj = poly[j].y;
+        const intersect = ((yi > pt.y) !== (yj > pt.y)) &&
+          (pt.x < ((xj - xi) * (pt.y - yi)) / ((yj - yi) || 1e-9) + xi);
+        if (intersect) inside = !inside;
+      }
+      return inside;
+    }
+
+    function createGlyphExtrudedGeometry(char, fontFamily, targetSize, zBottom, zTop) {
+      const geoCacheKey = `${fontFamily}::${char}::${targetSize.toFixed(3)}::${zBottom.toFixed(3)}::${zTop.toFixed(3)}`;
+      if (glyphGeoCache.has(geoCacheKey)) {
+        const cached = glyphGeoCache.get(geoCacheKey);
+        return cached ? cached.clone() : null;
+      }
+
+      const loops = rasterizeGlyphLoops(char, fontFamily);
+      if (!loops || loops.length === 0) return null;
+
+      const measured = loops.map((loop) => {
+        let signedArea = 0;
+        for (let i = 0; i < loop.length; i++) {
+          const p1 = loop[i];
+          const p2 = loop[(i + 1) % loop.length];
+          signedArea += p1.x * p2.y - p2.x * p1.y;
+        }
+        return {
+          loop,
+          signedArea,
+          absArea: Math.abs(signedArea),
+          pts: loop.map((p) => new THREE.Vector2(p.x * targetSize, p.y * targetSize))
+        };
+      }).sort((a, b) => b.absArea - a.absArea);
+
+      const shapes = [];
+      for (const item of measured) {
+        const testPt = item.pts[0];
+        let parentShape = null;
+        for (const s of shapes) {
+          if (pointInPoly(testPt, s.pts)) {
+            parentShape = s;
+            break;
+          }
+        }
+        if (parentShape) {
+          const holePts = item.signedArea > 0 ? item.pts.slice().reverse() : item.pts;
+          parentShape.holes.push(holePts);
+        } else {
+          const outerPts = item.signedArea < 0 ? item.pts.slice().reverse() : item.pts;
+          shapes.push({ pts: outerPts, holes: [] });
+        }
+      }
+
+      const positions = [];
+      const indices = [];
+      let vOffset = 0;
+
+      for (const s of shapes) {
+        const tris = THREE.ShapeUtils.triangulateShape(s.pts, s.holes);
+        const allPts = [...s.pts];
+        s.holes.forEach((h) => allPts.push(...h));
+        const n = allPts.length;
+
+        for (let i = 0; i < n; i++) positions.push(allPts[i].x, allPts[i].y, zBottom);
+        for (let i = 0; i < n; i++) positions.push(allPts[i].x, allPts[i].y, zTop);
+
+        for (const [a, b, c] of tris) {
+          indices.push(vOffset + a, vOffset + c, vOffset + b);
+          indices.push(vOffset + n + a, vOffset + n + b, vOffset + n + c);
+        }
+
+        const rings = [s.pts, ...s.holes];
+        let ringStart = 0;
+        for (const r of rings) {
+          const rn = r.length;
+          for (let i = 0; i < rn; i++) {
+            const iNext = (i + 1) % rn;
+            const b0 = vOffset + ringStart + i;
+            const b1 = vOffset + ringStart + iNext;
+            const t0 = vOffset + n + ringStart + i;
+            const t1 = vOffset + n + ringStart + iNext;
+            indices.push(b0, b1, t1);
+            indices.push(b0, t1, t0);
+          }
+          ringStart += rn;
+        }
+        vOffset += n * 2;
+      }
+
+      if (indices.length === 0) return null;
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+      geo.setIndex(indices);
+      geo.computeVertexNormals();
+      if (glyphGeoCache.size > 160) glyphGeoCache.clear();
+      glyphGeoCache.set(geoCacheKey, geo);
+      return geo.clone();
+    }
+
+    /**
+     * Verificador topológico Watertight Manifold en tiempo real.
+     */
+    function verifyManifoldGeometries(geoList) {
+      let openEdges = 0;
+      let nonManifoldEdges = 0;
+      let totalTris = 0;
+
+      for (const geo of geoList) {
+        if (!geo) continue;
+        const idx = geo.getIndex();
+        const pos = geo.getAttribute('position');
+        if (!pos) continue;
+
+        const edgeMap = new Map();
+        const vKey = (i) => `${pos.getX(i).toFixed(4)},${pos.getY(i).toFixed(4)},${pos.getZ(i).toFixed(4)}`;
+        const addEdge = (a, b) => {
+          const ka = vKey(a), kb = vKey(b);
+          if (ka === kb) return;
+          const dir = `${ka}|${kb}`;
+          edgeMap.set(dir, (edgeMap.get(dir) || 0) + 1);
+        };
+
+        const triCount = idx ? idx.count / 3 : pos.count / 3;
+        totalTris += triCount;
+        for (let t = 0; t < triCount; t++) {
+          const i0 = idx ? idx.getX(t * 3) : t * 3;
+          const i1 = idx ? idx.getX(t * 3 + 1) : t * 3 + 1;
+          const i2 = idx ? idx.getX(t * 3 + 2) : t * 3 + 2;
+          addEdge(i0, i1);
+          addEdge(i1, i2);
+          addEdge(i2, i0);
+        }
+
+        for (const [dir, count] of edgeMap.entries()) {
+          if (count !== 1) nonManifoldEdges++;
+          const [ka, kb] = dir.split('|');
+          const opp = `${kb}|${ka}`;
+          if (!edgeMap.has(opp)) openEdges++;
+        }
+      }
+      return { openEdges, nonManifoldEdges, totalTris };
+    }
+
+    /**
+     * Inicializa escena Three.js, cámara, iluminación PBR y planos de corte Z y X.
+     */
+    function initThreeScene() {
+      const mount = document.getElementById('threejs-canvas-mount');
+      if (!mount) return;
+
+      scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x060913);
+
+      const w = mount.clientWidth || 800;
+      const h = mount.clientHeight || 560;
+      camera = new THREE.PerspectiveCamera(36, w / h, 0.5, 1000);
+      camera.position.set(36, -46, 52);
+
+      renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+      renderer.setSize(w, h);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.localClippingEnabled = true;
+      mount.appendChild(renderer.domElement);
+
+      if (THREE.RoomEnvironment && typeof THREE.PMREMGenerator === 'function') {
+        const pmrem = new THREE.PMREMGenerator(renderer);
+        const envTex = pmrem.fromScene(new THREE.RoomEnvironment(), 0.04).texture;
+        scene.environment = envTex;
+        pmrem.dispose();
+      }
+
+      controls = new THREE.OrbitControls(camera, renderer.domElement);
+      controls.enableDamping = true;
+      controls.dampingFactor = 0.07;
+      controls.target.set(0, 2.0, 4);
+
+      clippingPlaneZ = new THREE.Plane(new THREE.Vector3(0, 0, -1), 100);
+      clippingPlaneX = new THREE.Plane(new THREE.Vector3(-1, 0, 0), 100);
+
+      const grid = new THREE.GridHelper(160, 16, 0x1e293b, 0x0f172a);
+      grid.rotation.x = Math.PI / 2;
+      grid.position.z = -0.05;
+      scene.add(grid);
+
+      scene.add(new THREE.AmbientLight(0xffffff, 0.55));
+      const dir1 = new THREE.DirectionalLight(0xffffff, 0.9);
+      dir1.position.set(45, -55, 95);
+      scene.add(dir1);
+
+      const dir2 = new THREE.DirectionalLight(0x93c5fd, 0.4);
+      dir2.position.set(-55, 65, 50);
+      scene.add(dir2);
+
+      statorGroup = new THREE.Group();
+      bearingGroup = new THREE.Group();
+      starCoreGroup = new THREE.Group();
+      modifierGroup = new THREE.Group();
+      hangerGroup = new THREE.Group();
+
+      scene.add(statorGroup, bearingGroup, starCoreGroup, modifierGroup, hangerGroup);
+
+      window.addEventListener('resize', () => {
+        const nw = mount.clientWidth || 800;
+        const nh = mount.clientHeight || 560;
+        camera.aspect = nw / nh;
+        camera.updateProjectionMatrix();
+        renderer.setSize(nw, nh);
+      });
+    }
+
+    function clearGroup(grp) {
+      if (!grp) return;
+      while (grp.children.length > 0) {
+        const child = grp.children[0];
+        grp.remove(child);
+        if (child.geometry) child.geometry.dispose();
+        if (child.material) {
+          if (Array.isArray(child.material)) child.material.forEach((m) => m.dispose());
+          else child.material.dispose();
+        }
+      }
+    }
+
+    /**
+     * Reconstruye la geometría completa K + 2 cuerpos:
+     * 1. Estator exterior + casquillo
+     * 2. K rodillos diábolo tangentes en rPitch
+     * 3. Núcleo Estrella Giratorio Macizo (aro de refuerzo + estrella fusionados)
+     */
+    function rebuildOrnamentModel() {
+      if (!scene) return;
+
+      [statorGroup, bearingGroup, starCoreGroup, modifierGroup, hangerGroup].forEach(clearGroup);
+      rollerPivotList = [];
+      exportedBaseGeometries = [];
+      exportedModifierGeometries = [];
+
+      // 1. Cálculo Pitch-Driven exacto
+      const effectiveK = Math.max(6, Math.min(18, Math.round(Number(state.capsuleCount))));
+      const dRoller = Math.max(4.5, Math.min(10.0, Number(state.rollerDiameter)));
+      const rBase = dRoller * 0.5;
+      const capsuleGap = Math.max(0.0, Math.min(0.60, Number(state.capsuleGap)));
+      const printClearance = Math.max(0.12, Math.min(0.40, Number(state.printClearance)));
+      const retDeg = Math.max(25, Math.min(45, Number(state.retentionAngle)));
+
+      const rPitch = (dRoller + capsuleGap) / (2 * Math.sin(Math.PI / effectiveK));
+
+      const H = Math.max(5.5, Number(state.thicknessZ));
+      const wallEstator = Math.max(2.8, Number(state.statorWallWidth));
+      const rEstatorInBase = rPitch + rBase + printClearance;
+      const rOuter = rEstatorInBase + wallEstator;
+      const outerDiameterResultante = rOuter * 2;
+      const chamfer = Number(state.rimChamfer);
+      const innerChamfer = Number(state.innerChamfer);
+
+      // Garganta central diábolo con meseta central de 1.0 mm
+      const tanRet = Math.tan((retDeg * Math.PI) / 180);
+      const flatHalfZ = Math.min(0.5, H * 0.08);
+      const rampSpanZ = Math.max(0.8, H * 0.28 - flatHalfZ);
+      const grooveDepth = Math.max(0.25, Math.min(rampSpanZ * tanRet, rBase * 0.44));
+      const netGrooveLock = Math.max(0, grooveDepth - printClearance);
+
+      const aspectRatioDH = dRoller / H;
+
+      // Planos de corte
+      const cutPct = Number(state.sectionCutZ);
+      clippingPlaneZ.constant = cutPct >= 100 ? H + 25 : (H * cutPct) / 100;
+      clippingPlaneX.constant = sectionXActive ? 0.0 : rOuter + 50;
+      const activeClips = sectionXActive ? [clippingPlaneZ, clippingPlaneX] : [clippingPlaneZ];
+
+      const baseMat = new THREE.MeshStandardMaterial({
+        color: new THREE.Color(state.baseColor),
+        roughness: 0.36,
+        metalness: 0.08,
+        wireframe: Boolean(state.wireframeToggle),
+        clippingPlanes: activeClips
+      });
+
+      const textMat = new THREE.MeshStandardMaterial({
+        color: new THREE.Color(state.textColor),
+        roughness: 0.28,
+        metalness: 0.12,
+        wireframe: Boolean(state.wireframeToggle),
+        clippingPlanes: activeClips
+      });
+
+      // Actualizar badges de UI
+      const outerBadge = document.getElementById('badge-outerDiameterResult');
+      if (outerBadge) {
+        outerBadge.textContent = `Ø ${outerDiameterResultante.toFixed(2)} mm`;
+      }
+
+      const stabCard = document.getElementById('stability-card');
+      const stabBadge = document.getElementById('stability-ratio-badge');
+      const stabDesc = document.getElementById('stability-desc');
+      const aspectLbl = document.getElementById('aspect-status-label');
+      if (stabCard && stabBadge && stabDesc && aspectLbl) {
+        if (aspectRatioDH >= 0.85) {
+          stabCard.className = 'p-3 rounded-xl bg-emerald-950/35 border border-emerald-500/40 space-y-2';
+          stabBadge.className = 'font-mono text-xs font-bold text-emerald-400';
+          stabBadge.textContent = `${aspectRatioDH.toFixed(2)} (Óptimo)`;
+          aspectLbl.textContent = 'Rodillos anchos y estables sin vuelco';
+          aspectLbl.className = 'text-[10px] text-emerald-300';
+        } else {
+          stabCard.className = 'p-3 rounded-xl bg-amber-950/35 border border-amber-500/45 space-y-2';
+          stabBadge.className = 'font-mono text-xs font-bold text-amber-400';
+          stabBadge.textContent = `${aspectRatioDH.toFixed(2)} (D/H < 0.85)`;
+          aspectLbl.textContent = 'Pulsa para equilibrar D_rodillo y K';
+          aspectLbl.className = 'text-[10px] text-amber-300';
+        }
+        stabDesc.innerHTML = `R_pitch: <strong class="font-mono text-white">${rPitch.toFixed(2)} mm</strong> · Ø exterior bola resultante: <strong class="font-mono text-emerald-300">${outerDiameterResultante.toFixed(2)} mm</strong>.`;
+      }
+
+      // 2. Estator exterior + Casquillo (+Y)
+      const estatorGeo = createPitchDrivenStatorGeometry({
+        rOuter,
+        rPitch,
+        rBase,
+        grooveDepth,
+        printClearance,
+        H,
+        chamfer,
+        innerChamfer,
+        shellStyle: state.shellStyle,
+        fluteCount: Number(state.fluteCount)
+      });
+      statorGroup.add(new THREE.Mesh(createCrispDisplayGeometry(estatorGeo), baseMat));
+      exportedBaseGeometries.push(estatorGeo);
+
+      const capData = createOrnamentCapGeometry({
+        rOuter,
+        rEstatorInBase,
+        H,
+        chamfer,
+        capStyle: state.capStyle,
+        capHoleDiameter: Number(state.capHoleDiameter),
+        capInsertion: Number(state.capInsertion)
+      });
+      if (capData) {
+        statorGroup.add(new THREE.Mesh(createCrispDisplayGeometry(capData.geo), baseMat));
+        exportedBaseGeometries.push(capData.geo);
+
+        if (state.hangerPreview !== 'none') {
+          if (state.hangerPreview === 'double-ring') {
+            const metalMat = new THREE.MeshStandardMaterial({
+              color: 0xcbd5e1,
+              roughness: 0.24,
+              metalness: 0.88,
+              clippingPlanes: activeClips
+            });
+            const wireR = 0.55;
+            const halfSpanY = (capData.wall + 0.35) * 0.5;
+            const halfSpanZ = capData.capH * 0.5 + wireR + 0.55;
+            const ringMajorR = Math.hypot(halfSpanY, halfSpanZ);
+            const ringCenterY = capData.yCenter + capData.rHole + halfSpanY - 0.15;
+            const ringCenterZ = capData.capH * 0.5;
+
+            const ring1 = new THREE.TorusGeometry(ringMajorR, wireR, 20, 64);
+            ring1.rotateY(Math.PI / 2);
+            ring1.translate(-0.55, ringCenterY, ringCenterZ);
+
+            const ring2 = new THREE.TorusGeometry(ringMajorR, wireR, 20, 64);
+            ring2.rotateY(Math.PI / 2);
+            ring2.translate(0.55, ringCenterY, ringCenterZ);
+
+            hangerGroup.add(new THREE.Mesh(ring1, metalMat), new THREE.Mesh(ring2, metalMat));
+          } else if (state.hangerPreview === 'ribbon') {
+            const ribbonMat = new THREE.MeshStandardMaterial({
+              color: 0x10b981,
+              roughness: 0.75,
+              clippingPlanes: activeClips
+            });
+            const ribbonGeo = new THREE.CylinderGeometry(0.65, 0.65, 24, 12);
+            ribbonGeo.translate(0, capData.yCenter + 12, capData.capH * 0.5);
+            hangerGroup.add(new THREE.Mesh(ribbonGeo, ribbonMat));
+          }
+        }
+      }
+
+      // 3. K Rodillos diábolo sobre R_pitch + Texto modificador rasante en Z = H
+      const rawText = (state.ringText || '').toUpperCase().trim();
+      const modDepth = Math.max(0.4, Math.min(H - 0.8, Number(state.modifierDepth)));
+      const glyphScale = (Number(state.letterScale) / 100) * (dRoller * 0.58);
+      const spacingMult = Number(state.letterSpacing) / 100;
+
+      const rollerThetas = [];
+      for (let i = 0; i < effectiveK; i++) {
+        rollerThetas.push(Math.PI * 0.5 - i * ((Math.PI * 2) / effectiveK));
+      }
+
+      const slotAssignments = new Array(effectiveK).fill(null);
+
+      if (state.textOrientation === 'two-arcs' && rawText.length > 0) {
+        const words = rawText.split(/\s+/).filter(Boolean);
+        const topWord = (state.reverseTextOrder ? words[0].split('').reverse().join('') : words[0]) || '';
+        const botWord = words.length > 1
+          ? (state.reverseTextOrder ? words.slice(1).join(' ').split('').reverse().join('') : words.slice(1).join(' '))
+          : '';
+
+        const topIndices = [];
+        const botIndices = [];
+        for (let i = 0; i < effectiveK; i++) {
+          const s = Math.sin(rollerThetas[i]);
+          if (s > 0.08) topIndices.push(i);
+          else if (s < -0.08) botIndices.push(i);
+        }
+
+        // Arco superior de izquierda a derecha (180° -> 0°)
+        topIndices.sort((a, b) => Math.cos(rollerThetas[a]) - Math.cos(rollerThetas[b]));
+        // Arco inferior de izquierda a derecha (180° -> 360°)
+        botIndices.sort((a, b) => Math.cos(rollerThetas[a]) - Math.cos(rollerThetas[b]));
+
+        if (topWord.length > 0 && topIndices.length > 0) {
+          const charsTop = topWord.split('').slice(0, topIndices.length);
+          const startTop = Math.round((topIndices.length - charsTop.length) / 2);
+          for (let j = 0; j < charsTop.length; j++) {
+            const idx = topIndices[startTop + j];
+            slotAssignments[idx] = { ch: charsTop[j], rotZ: rollerThetas[idx] - Math.PI * 0.5 };
+          }
+        }
+
+        if (botWord.length > 0 && botIndices.length > 0) {
+          const charsBot = botWord.split('').slice(0, botIndices.length);
+          const startBot = Math.round((botIndices.length - charsBot.length) / 2);
+          for (let j = 0; j < charsBot.length; j++) {
+            const idx = botIndices[startBot + j];
+            slotAssignments[idx] = { ch: charsBot[j], rotZ: rollerThetas[idx] + Math.PI * 0.5 };
+          }
+        }
+      } else {
+        const chars = state.reverseTextOrder ? rawText.split('').reverse() : rawText.split('');
+        for (let i = 0; i < effectiveK; i++) {
+          const ch = chars[i];
+          if (ch && ch.trim() !== '') {
+            const theta = rollerThetas[i];
+            let rotZ = 0;
+            if (state.textOrientation === 'radial-center') rotZ = theta - Math.PI * 0.5;
+            else if (state.textOrientation === 'tangential') rotZ = theta;
+            slotAssignments[i] = { ch, rotZ };
+          }
+        }
+      }
+
+      const rollerGeo = createPitchDrivenRollerGeometry({
+        rBase,
+        grooveDepth,
+        H,
+        innerChamfer
+      });
+      const rollerDisplayGeo = createCrispDisplayGeometry(rollerGeo);
+
+      for (let i = 0; i < effectiveK; i++) {
+        const theta = rollerThetas[i];
+        const rx = rPitch * Math.cos(theta);
+        const ry = rPitch * Math.sin(theta);
+
+        const pivot = new THREE.Group();
+        pivot.position.set(rx, ry, 0);
+
+        const rollerMesh = new THREE.Mesh(rollerDisplayGeo, baseMat);
+        pivot.add(rollerMesh);
+        bearingGroup.add(pivot);
+        rollerPivotList.push({ pivot, baseTheta: theta });
+
+        const rollerClone = rollerGeo.clone();
+        rollerClone.translate(rx, ry, 0);
+        exportedBaseGeometries.push(rollerClone);
+
+        const assigned = slotAssignments[i];
+        if (assigned && assigned.ch && assigned.ch.trim() !== '') {
+          const { ch, rotZ } = assigned;
+
+          const glyphPreviewGeo = createGlyphExtrudedGeometry(
+            ch,
+            state.fontFamily,
+            glyphScale * spacingMult,
+            H - modDepth,
+            H + 0.015
+          );
+          if (glyphPreviewGeo) {
+            glyphPreviewGeo.rotateZ(rotZ);
+            pivot.add(new THREE.Mesh(createCrispDisplayGeometry(glyphPreviewGeo), textMat));
+          }
+
+          const glyphStlGeo = createGlyphExtrudedGeometry(
+            ch,
+            state.fontFamily,
+            glyphScale * spacingMult,
+            H - modDepth,
+            H
+          );
+          if (glyphStlGeo) {
+            glyphStlGeo.rotateZ(rotZ);
+            glyphStlGeo.translate(rx, ry, 0);
+            exportedModifierGeometries.push(glyphStlGeo);
+          }
+        }
+      }
+
+      // 4. Núcleo Estrella Giratorio Macizo (fusionado con aro de refuerzo, sin 2ª holgura)
+      const starCoreData = createFusedStarCoreGeometry({
+        rPitch,
+        rBase,
+        grooveDepth,
+        printClearance,
+        coreRimWidth: Number(state.coreRimWidth),
+        starPoints: Number(state.starPoints),
+        starHubRatio: Number(state.starHubRatio),
+        starRoundness: Number(state.starRoundness),
+        H,
+        innerChamfer
+      });
+      starCoreGroup.add(new THREE.Mesh(createCrispDisplayGeometry(starCoreData.geo), baseMat));
+      exportedBaseGeometries.push(starCoreData.geo);
+
+      const centerStr = (state.starCenterChar || '').trim();
+      if (centerStr.length > 0) {
+        const starGlyphSize = starCoreData.rStarHub * 1.48;
+        const previewCenterGeo = createGlyphExtrudedGeometry(
+          centerStr,
+          state.fontFamily,
+          starGlyphSize,
+          H - modDepth,
+          H + 0.015
+        );
+        if (previewCenterGeo) {
+          starCoreGroup.add(new THREE.Mesh(createCrispDisplayGeometry(previewCenterGeo), textMat));
+        }
+
+        const stlCenterGeo = createGlyphExtrudedGeometry(
+          centerStr,
+          state.fontFamily,
+          starGlyphSize,
+          H - modDepth,
+          H
+        );
+        if (stlCenterGeo) {
+          exportedModifierGeometries.push(stlCenterGeo);
+        }
+      }
+
+      // 5. Verificación Watertight Manifold en tiempo real y telemetría
+      const check = verifyManifoldGeometries(exportedBaseGeometries);
+      const badge = document.getElementById('manifold-status-badge');
+      const dot = document.getElementById('manifold-dot');
+      const statusTxt = document.getElementById('manifold-status-text');
+
+      if (badge && dot && statusTxt) {
+        if (check.openEdges === 0 && check.nonManifoldEdges === 0) {
+          badge.className = 'absolute top-3 left-3 bg-slate-900/90 backdrop-blur-md border border-emerald-500/40 text-emerald-300 px-3 py-1.5 rounded-xl text-[11px] font-mono flex items-center gap-2 shadow-lg';
+          dot.className = 'w-2 h-2 rounded-full bg-emerald-400';
+          statusTxt.textContent = `Watertight Manifold · 0 aristas abiertas · 0 no-manifold (${check.totalTris.toLocaleString()} tris)`;
+        } else {
+          badge.className = 'absolute top-3 left-3 bg-slate-900/90 backdrop-blur-md border border-rose-500/50 text-rose-300 px-3 py-1.5 rounded-xl text-[11px] font-mono flex items-center gap-2 shadow-lg';
+          dot.className = 'w-2 h-2 rounded-full bg-rose-400';
+          statusTxt.textContent = `Aviso Malla · ${check.openEdges} abiertas · ${check.nonManifoldEdges} no-manifold`;
+        }
+      }
+
+      const metricsEl = document.getElementById('geometry-metrics-overlay');
+      if (metricsEl) {
+        const ratioColor = aspectRatioDH >= 0.85 ? 'text-emerald-400' : 'text-amber-300';
+        metricsEl.innerHTML = `
+          <span>Pitch-Driven: <strong class="text-emerald-400">${effectiveK} × Ø${dRoller.toFixed(1)} mm</strong> en R_pitch=<strong class="text-white">${rPitch.toFixed(2)} mm</strong></span>
+          <span>Ø Ext. Bola: <strong class="text-amber-300">${outerDiameterResultante.toFixed(2)} mm</strong> (D/H: <strong class="${ratioColor}">${aspectRatioDH.toFixed(2)}</strong>)</span>
+          <span>Solape axial: <strong class="text-sky-400">+${netGrooveLock.toFixed(2)} mm</strong> a <strong class="text-white">${retDeg}°</strong> · Núcleo: <strong class="text-purple-300">Estrella Fusionada (${state.starPoints}p)</strong></span>
+        `;
+      }
+
+      applyExplodeOffset();
+    }
+
+    function applyExplodeOffset() {
+      if (!statorGroup) return;
+      const exp = Number(state.explodeAmount) / 100;
+      const H = Number(state.thicknessZ);
+      statorGroup.position.z = 0;
+      bearingGroup.position.z = exp * (H * 1.6);
+      starCoreGroup.position.z = exp * (H * 3.2);
+    }
+
+    /**
+     * Vistas rápidas del visor 3D: Isométrica, Planta Z+, Sección X y Explosión.
+     */
+    function setCameraView(view) {
+      if (!camera || !controls) return;
+      if (view === 'iso') {
+        sectionXActive = false;
+        state.sectionCutZ = 100;
+        state.explodeAmount = 0;
+        syncControlsFromState();
+        rebuildOrnamentModel();
+        camera.position.set(36, -46, 52);
+        controls.target.set(0, 2, 4);
+      } else if (view === 'top-z') {
+        sectionXActive = false;
+        state.sectionCutZ = 100;
+        state.explodeAmount = 0;
+        syncControlsFromState();
+        rebuildOrnamentModel();
+        camera.position.set(0, 0.01, 68);
+        controls.target.set(0, 1.5, 4);
+      } else if (view === 'section-x') {
+        sectionXActive = true;
+        state.sectionCutZ = 100;
+        state.explodeAmount = 0;
+        syncControlsFromState();
+        rebuildOrnamentModel();
+        camera.position.set(54, -22, 16);
+        controls.target.set(0, 0, 4);
+      } else if (view === 'explode') {
+        sectionXActive = false;
+        state.sectionCutZ = 100;
+        state.explodeAmount = 75;
+        syncControlsFromState();
+        rebuildOrnamentModel();
+        camera.position.set(44, -52, 48);
+        controls.target.set(0, 0, 12);
+      }
+      controls.update();
+    }
+
+    /**
+     * Genera un archivo STL binario estándar.
+     */
+    function buildBinarySTL(geometries) {
+      let totalTriangles = 0;
+      for (const g of geometries) {
+        if (!g) continue;
+        const idx = g.getIndex();
+        const pos = g.getAttribute('position');
+        totalTriangles += idx ? idx.count / 3 : pos.count / 3;
+      }
+
+      const buffer = new ArrayBuffer(84 + totalTriangles * 50);
+      const view = new DataView(buffer);
+      const header = 'Bola Navidad Estrella Fusionada Pitch-Driven STL';
+      for (let i = 0; i < 80; i++) {
+        view.setUint8(i, i < header.length ? header.charCodeAt(i) : 32);
+      }
+      view.setUint32(80, totalTriangles, true);
+
+      let offset = 84;
+      const vA = new THREE.Vector3(), vB = new THREE.Vector3(), vC = new THREE.Vector3();
+      const cb = new THREE.Vector3(), ab = new THREE.Vector3();
+
+      for (const g of geometries) {
+        if (!g) continue;
+        const idx = g.getIndex();
+        const pos = g.getAttribute('position');
+        const triCount = idx ? idx.count / 3 : pos.count / 3;
+
+        for (let t = 0; t < triCount; t++) {
+          const i0 = idx ? idx.getX(t * 3) : t * 3;
+          const i1 = idx ? idx.getX(t * 3 + 1) : t * 3 + 1;
+          const i2 = idx ? idx.getX(t * 3 + 2) : t * 3 + 2;
+
+          vA.fromBufferAttribute(pos, i0);
+          vB.fromBufferAttribute(pos, i1);
+          vC.fromBufferAttribute(pos, i2);
+
+          cb.subVectors(vC, vB);
+          ab.subVectors(vA, vB);
+          cb.cross(ab).normalize();
+
+          view.setFloat32(offset, cb.x, true);
+          view.setFloat32(offset + 4, cb.y, true);
+          view.setFloat32(offset + 8, cb.z, true);
+
+          view.setFloat32(offset + 12, vA.x, true);
+          view.setFloat32(offset + 16, vA.y, true);
+          view.setFloat32(offset + 20, vA.z, true);
+
+          view.setFloat32(offset + 24, vB.x, true);
+          view.setFloat32(offset + 28, vB.y, true);
+          view.setFloat32(offset + 32, vB.z, true);
+
+          view.setFloat32(offset + 36, vC.x, true);
+          view.setFloat32(offset + 40, vC.y, true);
+          view.setFloat32(offset + 44, vC.z, true);
+
+          view.setUint16(offset + 48, 0, true);
+          offset += 50;
+        }
+      }
+      return new Uint8Array(buffer);
+    }
+
+    function downloadBlob(uint8Data, filename, mime = 'application/octet-stream') {
+      const blob = new Blob([uint8Data], { type: mime });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    function serializeParamsTXT() {
+      const effectiveK = Math.max(6, Math.min(18, Math.round(Number(state.capsuleCount))));
+      const dRoller = Number(state.rollerDiameter);
+      const capsuleGap = Number(state.capsuleGap);
+      const printClearance = Number(state.printClearance);
+      const wallEstator = Number(state.statorWallWidth);
+      const rPitch = (dRoller + capsuleGap) / (2 * Math.sin(Math.PI / effectiveK));
+      const outerDiameterResult = 2 * (rPitch + dRoller * 0.5 + printClearance + wallEstator);
+
+      const lines = [
+        '# ==============================================================',
+        '# PARAMETROS BOLA DE NAVIDAD GIRATORIA (NUCLEO ESTRELLA FUSIONADO)',
+        `# R_pitch = ${rPitch.toFixed(3)} mm | outerDiameterResultante = ${outerDiameterResult.toFixed(2)} mm`,
+        '# Arrastra este archivo sobre el configurador web para restaurarlo',
+        '# =============================================================='
+      ];
+      Object.keys(DEFAULT_PARAMS).forEach((k) => {
+        lines.push(`${k}=${state[k]}`);
+      });
+      return lines.join('\n');
+    }
+
+    function parseAndApplyTXT(text) {
+      const lines = text.split(/\r?\n/);
+      let loadedCount = 0;
+      for (const raw of lines) {
+        const line = raw.trim();
+        if (!line || line.startsWith('#') || !line.includes('=')) continue;
+        const eqIdx = line.indexOf('=');
+        const key = line.slice(0, eqIdx).trim();
+        const valStr = line.slice(eqIdx + 1).trim();
+        if (!(key in DEFAULT_PARAMS)) continue;
+
+        const defVal = DEFAULT_PARAMS[key];
+        if (typeof defVal === 'boolean') {
+          state[key] = valStr === 'true';
+        } else if (typeof defVal === 'number') {
+          const num = Number(valStr);
+          if (!Number.isNaN(num)) state[key] = num;
+        } else {
+          state[key] = valStr;
+        }
+        loadedCount++;
+      }
+
+      if (loadedCount > 0) {
+        syncControlsFromState();
+        rebuildOrnamentModel();
+        showToast(`Parámetros restaurados (${loadedCount} valores)`);
+      } else {
+        showToast('No se encontraron parámetros válidos en el TXT');
+      }
+    }
+
+    async function exportOrcaSlicerZip() {
+      const baseStl = buildBinarySTL(exportedBaseGeometries);
+      const txtContent = serializeParamsTXT();
+
+      if (window.JSZip) {
+        const zip = new JSZip();
+        zip.file('bola-navidad-base.stl', baseStl);
+        zip.file('parametros-bola-navidad.txt', txtContent);
+        if (exportedModifierGeometries.length > 0) {
+          zip.file('bola-navidad-modificador-texto.stl', buildBinarySTL(exportedModifierGeometries));
+        }
+        const blob = await zip.generateAsync({ type: 'blob' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'pack-orcaslicer-bola-navidad.zip';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      } else {
+        downloadBlob(baseStl, 'bola-navidad-base.stl');
+        downloadBlob(new TextEncoder().encode(txtContent), 'parametros-bola-navidad.txt', 'text/plain');
+      }
+      showToast('Pack OrcaSlicer / Bambu (.ZIP) descargado');
+    }
+
+    function animate() {
+      requestAnimationFrame(animate);
+      if (simRunning) {
+        simTime += 0.016;
+        const starSpd = Number(state.simStarSpeed);
+        const bearSpd = Number(state.simBearingSpeed);
+
+        if (starCoreGroup) {
+          starCoreGroup.rotation.z = simTime * starSpd * 0.9;
+        }
+        if (bearingGroup) {
+          bearingGroup.rotation.z = simTime * bearSpd * 0.45;
+          for (const item of rollerPivotList) {
+            item.pivot.rotation.z = -simTime * bearSpd * 1.4;
+          }
+        }
+      }
+      if (controls) controls.update();
+      if (renderer && scene && camera) renderer.render(scene, camera);
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      if (window.lucide) window.lucide.createIcons();
+
+      // Pestañas laterales (3 pestañas)
+      document.querySelectorAll('.tab-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.tab-btn').forEach((b) => {
+            b.classList.remove('border-emerald-400', 'text-emerald-300', 'bg-slate-900');
+            b.classList.add('border-transparent', 'text-slate-400');
+          });
+          btn.classList.add('border-emerald-400', 'text-emerald-300', 'bg-slate-900');
+          btn.classList.remove('border-transparent', 'text-slate-400');
+
+          const target = btn.getAttribute('data-tab');
+          document.querySelectorAll('.tab-panel').forEach((p) => p.classList.add('hidden'));
+          const panel = document.getElementById(`panel-${target}`);
+          if (panel) panel.classList.remove('hidden');
+        });
+      });
+
+      // Enlace reactivo de controles
+      let rebuildDebounceTimer = null;
+      Object.keys(DEFAULT_PARAMS).forEach((key) => {
+        const el = document.getElementById(key);
+        if (!el) return;
+        const evt = el.type === 'checkbox' || el.tagName === 'SELECT' ? 'change' : 'input';
+        el.addEventListener(evt, () => {
+          if (el.type === 'checkbox') {
+            state[key] = el.checked;
+          } else if (typeof DEFAULT_PARAMS[key] === 'number') {
+            state[key] = Number(el.value);
+          } else {
+            state[key] = el.value;
+          }
+
+          syncControlsFromState();
+          if (key === 'explodeAmount') {
+            applyExplodeOffset();
+          } else if (key === 'ringText' || key === 'starCenterChar') {
+            clearTimeout(rebuildDebounceTimer);
+            rebuildDebounceTimer = setTimeout(() => rebuildOrnamentModel(), 110);
+          } else {
+            rebuildOrnamentModel();
+          }
+        });
+      });
+
+      // Botón 'Auto-ajustar K óptimo'
+      document.getElementById('btn-auto-k')?.addEventListener('click', () => {
+        const curK = Math.max(6, Math.min(18, Math.round(Number(state.capsuleCount))));
+        const curD = Number(state.rollerDiameter);
+        const gap = Number(state.capsuleGap);
+        const H = Number(state.thicknessZ);
+        const curRpitch = (curD + gap) / (2 * Math.sin(Math.PI / curK));
+
+        const targetD = Math.max(6.2, Number((H * 0.90).toFixed(1)));
+        const idealK = Math.max(
+          6,
+          Math.min(18, Math.round(Math.PI / Math.asin((targetD + gap) / (2 * Math.max(curRpitch, targetD)))))
+        );
+        const solvedD = Math.max(4.5, Math.min(10.0, Number((2 * curRpitch * Math.sin(Math.PI / idealK) - gap).toFixed(1))));
+
+        state.capsuleCount = idealK;
+        state.rollerDiameter = solvedD;
+        syncControlsFromState();
+        rebuildOrnamentModel();
+        showToast(`Ajustado a K=${idealK} rodillos · Ø${solvedD.toFixed(1)} mm (D/H = ${(solvedD / H).toFixed(2)})`);
+      });
+
+      // Vistas rápidas del visor
+      document.querySelectorAll('.view-btn').forEach((btn) => {
+        btn.addEventListener('click', () => setCameraView(btn.getAttribute('data-view')));
+      });
+
+      // Pausar / Reanudar simulación
+      const toggleSim = () => {
+        simRunning = !simRunning;
+        const vpBtn = document.getElementById('btn-viewport-pause');
+        if (vpBtn) vpBtn.textContent = simRunning ? 'Pausar' : 'Reanudar';
+      };
+      document.getElementById('btn-toggle-sim')?.addEventListener('click', toggleSim);
+      document.getElementById('btn-viewport-pause')?.addEventListener('click', toggleSim);
+
+      // Restablecer parámetros por defecto
+      document.getElementById('btn-reset-params')?.addEventListener('click', () => {
+        sectionXActive = false;
+        state = { ...DEFAULT_PARAMS };
+        syncControlsFromState();
+        rebuildOrnamentModel();
+        showToast('Valores por defecto restablecidos');
+      });
+
+      // Exportaciones STL / ZIP / TXT
+      document.getElementById('btn-export-txt')?.addEventListener('click', () => {
+        downloadBlob(new TextEncoder().encode(serializeParamsTXT()), 'parametros-bola-navidad.txt', 'text/plain');
+        showToast('Descargado parametros-bola-navidad.txt');
+      });
+
+      document.getElementById('btn-export-base')?.addEventListener('click', () => {
+        const stl = buildBinarySTL(exportedBaseGeometries);
+        downloadBlob(stl, 'bola-navidad-base.stl');
+        showToast('Descargado bola-navidad-base.stl');
+      });
+
+      document.getElementById('btn-export-modifier')?.addEventListener('click', () => {
+        if (exportedModifierGeometries.length === 0) {
+          showToast('No hay texto activo para generar modificador');
+          return;
+        }
+        const stl = buildBinarySTL(exportedModifierGeometries);
+        downloadBlob(stl, 'bola-navidad-modificador-texto.stl');
+        showToast('Descargado bola-navidad-modificador-texto.stl');
+      });
+
+      document.getElementById('btn-export-zip')?.addEventListener('click', () => {
+        exportOrcaSlicerZip();
+      });
+
+      // Importación TXT por selector o Drag & Drop
+      document.getElementById('input-import-txt')?.addEventListener('change', (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => parseAndApplyTXT(String(reader.result || ''));
+        reader.readAsText(file);
+        e.target.value = '';
+      });
+
+      const dropOverlay = document.getElementById('drop-overlay');
+      window.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        dropOverlay?.classList.remove('hidden');
+      });
+      window.addEventListener('dragleave', (e) => {
+        if (e.relatedTarget === null) dropOverlay?.classList.add('hidden');
+      });
+      window.addEventListener('drop', (e) => {
+        e.preventDefault();
+        dropOverlay?.classList.add('hidden');
+        const file = e.dataTransfer?.files?.[0];
+        if (file) {
+          const reader = new FileReader();
+          reader.onload = () => parseAndApplyTXT(String(reader.result || ''));
+          reader.readAsText(file);
+        }
+      });
+
+      initThreeScene();
+      syncControlsFromState();
+      if (document.fonts && document.fonts.ready) {
+        document.fonts.ready.then(() => rebuildOrnamentModel());
+      }
+      rebuildOrnamentModel();
+      animate();
+    });
+  </script>
+</body>
+</html>

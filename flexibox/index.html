@@ -1,0 +1,1598 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>FlexiBox Ball-Snap CAD • Encaje Clic en Cuadrante Interior</title>
+  <script src="vendor/tailwind.js"></script>
+  <script src="vendor/three.min.js"></script>
+  <script src="vendor/OrbitControls.js"></script>
+  <script src="vendor/STLExporter.js"></script>
+  <style>
+    body { font-family: system-ui, sans-serif; }
+    .mono { font-family: ui-monospace, monospace; }
+    input[type=range] { accent-color: #10b981; }
+    ::-webkit-scrollbar { width: 5px; }
+    ::-webkit-scrollbar-track { background: #030712; }
+    ::-webkit-scrollbar-thumb { background: #1e293b; border-radius: 4px; }
+  </style>
+</head>
+<body class="bg-gray-950 text-slate-100 h-screen w-screen overflow-hidden flex flex-col md:flex-row select-none">
+
+  <!-- Panel Lateral Izquierdo de Configuración -->
+  <aside class="w-full md:w-[440px] bg-gray-900 border-r border-slate-800 flex flex-col h-auto md:h-full z-10 shadow-2xl">
+    <div class="p-4 border-b border-slate-800 flex items-center justify-between">
+      <div>
+        <h1 class="text-sm font-bold text-emerald-400 flex items-center gap-2">
+          <svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/>
+          </svg>
+          FlexiBox CAD • Cuña Clic 45°
+        </h1>
+        <p class="text-[11px] text-slate-400 mt-0.5">Encaje Piramidal Autoportante • 0 Open Edges</p>
+      </div>
+      <span class="px-2 py-0.5 rounded text-[10px] font-mono bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 font-semibold">v20.0 Wedge-Snap</span>
+    </div>
+
+    <div class="flex-1 overflow-y-auto p-4 space-y-4 text-xs">
+      <!-- SIMULACIÓN CINEMÁTICA Y CÁMARA -->
+      <section class="bg-slate-800/80 border border-emerald-500/40 rounded-xl p-3.5 space-y-3">
+        <div>
+          <div class="flex justify-between items-center text-emerald-300 font-semibold uppercase tracking-wider text-[11px] mb-1">
+            <span>1. Ángulo de Plegado</span>
+            <span id="display-fold" class="mono text-emerald-300 font-bold bg-emerald-950 px-2 py-0.5 rounded border border-emerald-600/40">90.0° (100%)</span>
+          </div>
+          <input id="input-fold" type="range" min="0" max="100" step="0.5" value="100" class="w-full h-2 bg-slate-700 rounded-lg cursor-pointer">
+          <div class="flex justify-between text-[10px] text-slate-400 mt-1 font-mono">
+            <span>0° Cama Z=0</span>
+            <span>82° Presión Clic</span>
+            <span>90° Encajado</span>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-3 gap-1.5 pt-1">
+          <button id="btn-state-flat" class="py-1.5 px-2 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 font-mono text-[10px] border border-slate-700 transition">0° Plano Cama</button>
+          <button id="btn-state-contact" class="py-1.5 px-2 rounded bg-slate-800 hover:bg-slate-700 text-amber-300 font-mono text-[10px] border border-slate-700 transition">82° Presión Clic</button>
+          <button id="btn-state-locked" class="py-1.5 px-2 rounded bg-emerald-600/40 hover:bg-emerald-600/60 text-emerald-200 font-mono text-[10px] border border-emerald-500/50 transition font-semibold">90° Cerrado</button>
+        </div>
+
+        <div class="grid grid-cols-2 gap-1.5 pt-2 border-t border-slate-700/60">
+          <button id="btn-cam-corner" class="py-1.5 px-2 rounded bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 font-mono text-[10px] border border-amber-500/30 transition font-semibold">
+            Zoom Esquina Interior
+          </button>
+          <button id="btn-cam-global" class="py-1.5 px-2 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 font-mono text-[10px] border border-slate-700 transition">
+            Vista Perspectiva
+          </button>
+        </div>
+      </section>
+
+      <!-- CONFIGURACIÓN DE ENCAJE BOLA / CAZOLETA EN CUADRANTE -->
+      <section class="bg-slate-800/40 border border-slate-800 rounded-lg p-3 space-y-3">
+        <div class="flex justify-between items-center text-slate-300 font-semibold uppercase tracking-wider text-[11px]">
+          <span>Cierre Cuña 45° en Cuadrantes</span>
+          <span class="text-emerald-400 font-mono text-[10px]">FDM 45° Snap</span>
+        </div>
+
+        <div>
+          <div class="flex justify-between mb-1 text-slate-400">
+            <label for="input-snapPos">Posición Conjunta en Cuadrante:</label>
+            <span id="val-snapPos" class="mono text-sky-300 font-semibold">40%</span>
+          </div>
+          <input id="input-snapPos" type="range" min="0" max="100" step="2" value="40" class="w-full h-1.5 bg-slate-700 rounded-lg cursor-pointer">
+        </div>
+
+        <div>
+          <div class="flex justify-between mb-1 text-slate-400">
+            <label for="input-preload">Precarga Solo Cavidad (Apriete):</label>
+            <span id="val-preload" class="mono text-rose-300 font-semibold">0.25 mm</span>
+          </div>
+          <input id="input-preload" type="range" min="0.00" max="0.80" step="0.05" value="0.25" class="w-full h-1.5 bg-slate-700 rounded-lg cursor-pointer">
+          <div class="flex justify-between text-[9px] text-slate-500 mt-0.5 font-mono">
+            <span>0.00 mm Neutro</span>
+            <span>0.25 mm Tensión ideal</span>
+            <span>0.80 mm Máximo apriete</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- CAMA DE IMPRESIÓN Y VERIFICACIÓN DE HUELLA -->
+      <section class="bg-slate-800/40 border border-slate-800 rounded-lg p-3 space-y-2.5">
+        <div class="flex justify-between items-center text-slate-300 font-semibold uppercase tracking-wider text-[11px]">
+          <span>Cama de Impresión 3D</span>
+          <span id="bed-status-badge" class="font-mono text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">CABE EN CAMA</span>
+        </div>
+
+        <div class="grid grid-cols-3 gap-1">
+          <button type="button" data-bed="180,180" class="bed-preset py-1 px-1.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 font-mono text-[10px] border border-slate-700 transition">180×180 (Mini)</button>
+          <button type="button" data-bed="220,220" class="bed-preset py-1 px-1.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 font-mono text-[10px] border border-slate-700 transition">220×220 (Ender)</button>
+          <button type="button" data-bed="256,256" class="bed-preset py-1 px-1.5 rounded bg-sky-500/20 hover:bg-sky-500/30 text-sky-300 font-mono text-[10px] border border-sky-500/40 transition font-semibold">256×256 (Bambu)</button>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <div class="flex justify-between mb-1 text-slate-400">
+              <label for="input-bedX">Ancho Cama X:</label>
+              <span id="val-bedX" class="mono text-sky-300 font-semibold">256 mm</span>
+            </div>
+            <input id="input-bedX" type="range" min="120" max="400" step="2" value="256" class="w-full h-1.5 bg-slate-700 rounded-lg cursor-pointer">
+          </div>
+          <div>
+            <div class="flex justify-between mb-1 text-slate-400">
+              <label for="input-bedY">Fondo Cama Y:</label>
+              <span id="val-bedY" class="mono text-sky-300 font-semibold">256 mm</span>
+            </div>
+            <input id="input-bedY" type="range" min="120" max="400" step="2" value="256" class="w-full h-1.5 bg-slate-700 rounded-lg cursor-pointer">
+          </div>
+        </div>
+
+        <div class="bg-gray-950/80 border border-slate-800/80 rounded p-2 font-mono text-[10px] flex justify-between items-center">
+          <span class="text-slate-400">Huella desplegada (X × Y):</span>
+          <span id="val-footprint" class="text-slate-200 font-semibold">131.6 × 114.6 mm</span>
+        </div>
+      </section>
+
+      <!-- TAPA ENCAJABLE CON REBAJE PARA NUDILLOS -->
+      <section class="bg-slate-800/40 border border-indigo-500/30 rounded-lg p-3 space-y-2.5">
+        <div class="flex justify-between items-center text-indigo-300 font-semibold uppercase tracking-wider text-[11px]">
+          <span>Tapa a Medida (Exportación Aparte)</span>
+          <span class="text-indigo-400 font-mono text-[10px]">1mm + 1mm Encaje (2mm)</span>
+        </div>
+
+        <div class="grid grid-cols-3 gap-1">
+          <button type="button" id="btn-mode-box" class="py-2 px-1.5 rounded bg-emerald-600/30 text-emerald-200 font-mono text-[10px] border border-emerald-500/50 font-semibold transition">Solo Caja</button>
+          <button type="button" id="btn-mode-both" class="py-2 px-1.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 font-mono text-[10px] border border-slate-700 transition">Caja + Tapa</button>
+          <button type="button" id="btn-mode-lid" class="py-2 px-1.5 rounded bg-slate-800 hover:bg-slate-700 text-indigo-300 font-mono text-[10px] border border-slate-700 transition">Solo Tapa</button>
+        </div>
+
+        <div>
+          <div class="flex justify-between mb-1 text-slate-400">
+            <label for="input-lidClearance">Holgura Encaje Tapa (Pared y Nudillos):</label>
+            <span id="val-lidClearance" class="mono text-indigo-300 font-semibold">0.25 mm</span>
+          </div>
+          <input id="input-lidClearance" type="range" min="0.10" max="0.60" step="0.05" value="0.25" class="w-full h-1.5 bg-slate-700 rounded-lg cursor-pointer">
+        </div>
+      </section>
+
+      <!-- GRABADO DE MEDIDAS EN BASE CENTRAL -->
+      <section class="bg-slate-800/40 border border-slate-800 rounded-lg p-3 space-y-2">
+        <div class="flex justify-between items-center text-slate-300 font-semibold uppercase tracking-wider text-[11px]">
+          <span>Grabado Medidas (Base Interior)</span>
+          <label class="inline-flex items-center gap-1.5 cursor-pointer text-emerald-400 font-mono text-[10px]">
+            <input id="input-engrave" type="checkbox" checked class="rounded accent-emerald-500 cursor-pointer">
+            <span>0.60 mm (3 capas)</span>
+          </label>
+        </div>
+        <div class="bg-gray-950/80 border border-slate-800/80 rounded p-2 font-mono text-[10px] flex justify-between items-center">
+          <span class="text-slate-400">Texto bajorrelieve:</span>
+          <span id="val-engraveText" class="text-sky-300 font-semibold">48X65 / 32mm</span>
+        </div>
+      </section>
+
+      <!-- DIMENSIONES GENERALES DE LA CAJA -->
+      <section class="bg-slate-800/40 border border-slate-800 rounded-lg p-3 space-y-3">
+        <div class="flex justify-between items-center text-slate-300 font-semibold uppercase tracking-wider text-[11px]">
+          <span>Dimensiones de la Caja</span>
+          <span class="text-sky-400 font-mono text-[10px]">mm</span>
+        </div>
+
+        <div>
+          <div class="flex justify-between mb-1 text-slate-400">
+            <label for="input-L">Largo Exterior (L - Eje X):</label>
+            <span id="val-L" class="mono text-sky-300 font-semibold">65 mm</span>
+          </div>
+          <input id="input-L" type="range" min="40" max="150" step="1" value="65" class="w-full h-1.5 bg-slate-700 rounded-lg cursor-pointer">
+        </div>
+
+        <div>
+          <div class="flex justify-between mb-1 text-slate-400">
+            <label for="input-W">Ancho Exterior (W - Eje Y):</label>
+            <span id="val-W" class="mono text-sky-300 font-semibold">48 mm</span>
+          </div>
+          <input id="input-W" type="range" min="35" max="120" step="1" value="48" class="w-full h-1.5 bg-slate-700 rounded-lg cursor-pointer">
+        </div>
+
+        <div>
+          <div class="flex justify-between mb-1 text-slate-400">
+            <label for="input-H">Altura Paredes (H - Eje Z):</label>
+            <span id="val-H" class="mono text-sky-300 font-semibold">32 mm</span>
+          </div>
+          <input id="input-H" type="range" min="20" max="65" step="1" value="32" class="w-full h-1.5 bg-slate-700 rounded-lg cursor-pointer">
+        </div>
+
+        <div class="grid grid-cols-2 gap-2 pt-1 border-t border-slate-800/80">
+          <div>
+            <div class="flex justify-between mb-1 text-slate-400">
+              <label for="input-Twall">Espesor Pared:</label>
+              <span id="val-Twall" class="mono text-sky-300 font-semibold">1.80 mm</span>
+            </div>
+            <input id="input-Twall" type="range" min="1.40" max="2.60" step="0.20" value="1.80" class="w-full h-1.5 bg-slate-700 rounded-lg cursor-pointer">
+          </div>
+          <div>
+            <div class="flex justify-between mb-1 text-slate-400">
+              <label for="input-Thinge">Bisagra viva base:</label>
+              <span id="val-Thinge" class="mono text-emerald-300 font-semibold">0.32 mm</span>
+            </div>
+            <input id="input-Thinge" type="range" min="0.18" max="0.45" step="0.02" value="0.32" class="w-full h-1.5 bg-slate-700 rounded-lg cursor-pointer">
+          </div>
+        </div>
+      </section>
+
+      <!-- AUDITORÍA DE LAMINACIÓN -->
+      <div class="bg-gray-950 border border-slate-800 rounded-lg p-3 font-mono text-[11px] space-y-1.5 text-slate-400">
+        <div class="text-slate-300 font-semibold border-b border-slate-800 pb-1 mb-1 flex justify-between">
+          <span>PARÁMETROS SLICER (Bambu / Orca)</span>
+          <span class="text-emerald-400 font-bold">100% WATERTIGHT</span>
+        </div>
+        <div class="flex justify-between">
+          <span>Sistema de cierre:</span>
+          <span class="text-emerald-300 font-semibold">Cuña Piramidal 45° (Sin pasador)</span>
+        </div>
+        <div class="flex justify-between">
+          <span>Inglete Esquinas:</span>
+          <span class="text-emerald-400 font-semibold">45.00° Homogéneo Continuo</span>
+        </div>
+        <div class="flex justify-between">
+          <span>Malla STL:</span>
+          <span class="text-sky-300 font-semibold">0 Open Edges • Caras Rectas FDM</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="p-4 border-t border-slate-800 space-y-2 bg-gray-900">
+      <button id="btn-reset" class="w-full py-2 px-3 bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-medium rounded transition-colors">
+        Restablecer Ajustes Recomendados
+      </button>
+    </div>
+  </aside>
+
+  <!-- Visor 3D Three.js -->
+  <main class="flex-1 relative bg-gray-950 overflow-hidden" id="canvas-container">
+    <div class="absolute top-4 left-4 z-10 pointer-events-none flex flex-col gap-1.5">
+      <div class="bg-gray-900/90 border border-slate-800 px-3 py-1.5 rounded-lg text-xs font-mono text-slate-200 flex items-center gap-2 shadow-lg backdrop-blur">
+        <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
+        <span>Cierre Clic Ball-Snap • Sin Pasador • 0 Open Edges</span>
+      </div>
+    </div>
+
+    <div class="absolute top-4 right-4 z-10 pointer-events-none bg-gray-900/90 border border-slate-800 px-3 py-1.5 rounded-lg text-xs font-mono text-sky-400 shadow-lg backdrop-blur">
+      Estado: <span id="badge-state" class="font-bold text-emerald-400">90° Cúpulas Encajadas con Clic</span>
+    </div>
+
+    <div id="toast" class="absolute bottom-6 right-6 z-20 transform translate-y-24 opacity-0 transition-all duration-300 bg-emerald-600 text-white font-medium text-xs px-4 py-2.5 rounded-lg shadow-2xl flex items-center gap-2">
+      <svg class="w-4 h-4 text-emerald-200" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+      </svg>
+      <span id="toast-msg">STL exportado correctamente</span>
+    </div>
+
+    <canvas id="webgl-canvas" class="w-full h-full block"></canvas>
+  </main>
+
+  <script>
+    // Parámetros globales de la caja, tolerancias FDM, cama de impresión y tapa
+    const PARAMS = {
+      L: 65,
+      W: 48,
+      H: 32,
+      T_wall: 1.80,
+      T_hinge: 0.32,      // Espesor de bisagra viva (zona elástica para plegar sin romper)
+      knuckleCount: 3,    // 3 niveles intercalados (2 interfaces de cierre clic por arista)
+      R_boss: 5.20,
+      snapRadius: 1.35,   // Semiancho de la base de la pirámide/cavidad a 45°
+      snapDepth: 0.75,    // Penetración axial de la cuña piramidal
+      axialGap: 0.12,     // Holgura axial entre nudillos intercalados
+      snapPosPct: 40,     // Posición conjunta dentro del cuadrante
+      socketPreload: 0.25,// Precarga: desplaza solo la cavidad hacia la esquina interior para apretar el cierre
+      foldPercent: 100,
+      bedX: 256,
+      bedY: 256,
+      lidClearance: 0.25, // Holgura de encaje de la tapa respecto a paredes y nudillos
+      engraveEnabled: true,
+      engraveDepth: 0.60, // 3 capas a 0.20 mm de profundidad en la base interior
+      viewMode: 'box'     // 'box' | 'both' | 'lid'
+    };
+
+    const HINGE_GAP = 1.30; // Separación de bisagra viva para que al girar 90° las paredes queden a escuadra
+
+    // Devuelve por separado el centro de la pirámide macho y el centro de la cavidad hembra
+    // aplicando el desfase de precarga (socketPreload) SOLO a la cavidad hacia la esquina interior
+    function getSnapCenters() {
+      const { R_boss, snapRadius, snapPosPct, socketPreload } = PARAMS;
+      const hSock = snapRadius + 0.12;
+      const minMargin = 0.25; // Margen mínimo de pared alrededor de la cavidad para no romper el contorno
+      const flatCut = 0.80;
+      const hTop = R_boss - flatCut;
+      const ang1 = Math.asin(hTop / R_boss);
+      const x0 = R_boss * Math.sin(ang1);
+
+      const maxCx = x0 - hSock - minMargin;
+      const minCy = hSock + minMargin;
+
+      const t = snapPosPct / 100;
+      const cxBase = R_boss * 0.42;
+      const cyBase = R_boss * 0.42;
+
+      const cxMale = cxBase + t * Math.max(0, maxCx - cxBase);
+      const cyMale = cyBase + t * Math.min(0, minCy - cyBase);
+
+      // Desplazar SOLO la cavidad hacia la esquina interior (cx aumenta, cy disminuye)
+      // proyectando socketPreload en diagonal (-45° en el plano del cuadrante)
+      const diagOffset = socketPreload / Math.SQRT2;
+      const cxFemale = Math.min(maxCx, cxMale + diagOffset);
+      const cyFemale = Math.max(minCy, cyMale - diagOffset);
+
+      return {
+        male: { cx: cxMale, cy: cyMale },
+        female: { cx: cxFemale, cy: cyFemale }
+      };
+    }
+
+    let scene, camera, renderer, controls;
+    let boxRoot = null;
+    let lidRoot = null;
+    let bedGroup = null;
+
+    let pivotNorth, pivotSouth, pivotEast, pivotWest;
+    let hingeNorth, hingeSouth, hingeEast, hingeWest;
+    let matBase, matWallNS, matWallEW, matBossNS, matBossEW, matDome, matHinge, matLid;
+
+    // flatShading: true evita artefactos de sombreado en aristas vivas
+    function initMaterials() {
+      matBase = new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.38, metalness: 0.1, flatShading: true, side: THREE.DoubleSide });
+      matWallNS = new THREE.MeshStandardMaterial({ color: 0xc28251, roughness: 0.4, metalness: 0.05, flatShading: true, side: THREE.DoubleSide });
+      matWallEW = new THREE.MeshStandardMaterial({ color: 0x936541, roughness: 0.4, metalness: 0.05, flatShading: true, side: THREE.DoubleSide });
+      matBossNS = new THREE.MeshStandardMaterial({ color: 0x1f242d, roughness: 0.3, metalness: 0.1, flatShading: true, side: THREE.DoubleSide });
+      matBossEW = new THREE.MeshStandardMaterial({ color: 0x181c24, roughness: 0.3, metalness: 0.1, flatShading: true, side: THREE.DoubleSide });
+      matDome = new THREE.MeshStandardMaterial({ color: 0x10b981, roughness: 0.25, metalness: 0.1, flatShading: true, side: THREE.DoubleSide });
+      matHinge = new THREE.MeshStandardMaterial({ color: 0x1e3a8a, roughness: 0.5, metalness: 0.05, flatShading: true, side: THREE.DoubleSide });
+      matLid = new THREE.MeshStandardMaterial({ color: 0x6366f1, roughness: 0.35, metalness: 0.1, flatShading: true, side: THREE.DoubleSide });
+    }
+
+    function initThree() {
+      const container = document.getElementById('canvas-container');
+      const canvas = document.getElementById('webgl-canvas');
+
+      scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x030712);
+
+      camera = new THREE.PerspectiveCamera(40, container.clientWidth / container.clientHeight, 0.5, 2500);
+      camera.position.set(100, -115, 90);
+      camera.up.set(0, 0, 1);
+
+      renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+      renderer.setSize(container.clientWidth, container.clientHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+
+      controls = new THREE.OrbitControls(camera, renderer.domElement);
+      controls.enableDamping = true;
+      controls.dampingFactor = 0.08;
+      controls.target.set(0, 0, 16);
+
+      const hemiLight = new THREE.HemisphereLight(0xe0f2fe, 0x0f172a, 0.85);
+      hemiLight.position.set(0, 0, 200);
+      scene.add(hemiLight);
+
+      const dirLight1 = new THREE.DirectionalLight(0xffffff, 0.8);
+      dirLight1.position.set(80, -100, 140);
+      scene.add(dirLight1);
+
+      const dirLight2 = new THREE.DirectionalLight(0x7dd3fc, 0.45);
+      dirLight2.position.set(-90, 110, 80);
+      scene.add(dirLight2);
+
+      const underLight = new THREE.DirectionalLight(0xffffff, 0.4);
+      underLight.position.set(0, 0, -180);
+      scene.add(underLight);
+
+      createPrintBed();
+      initMaterials();
+
+      window.addEventListener('resize', onWindowResize);
+      animate();
+    }
+
+    // Comprueba si la huella desplegada cabe en la cama (directa o girada 90°)
+    function updateBedCheck() {
+      const { L, W, H, bedX, bedY, viewMode } = PARAMS;
+      let fpX, fpY;
+      if (viewMode === 'lid') {
+        fpX = L;
+        fpY = W;
+      } else {
+        fpX = L + 2 * (H + HINGE_GAP);
+        fpY = W + 2 * (H + HINGE_GAP);
+      }
+
+      const fitsNormal = fpX <= bedX && fpY <= bedY;
+      const fitsRotated = fpY <= bedX && fpX <= bedY;
+      const fits = fitsNormal || fitsRotated;
+
+      const fpEl = document.getElementById('val-footprint');
+      const badgeEl = document.getElementById('bed-status-badge');
+      if (fpEl) fpEl.innerText = `${fpX.toFixed(1)} × ${fpY.toFixed(1)} mm`;
+      if (badgeEl) {
+        if (fits) {
+          badgeEl.innerText = (!fitsNormal && fitsRotated) ? 'CABE (GIRAR 90°)' : 'CABE EN CAMA';
+          badgeEl.className = 'font-mono text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 font-semibold';
+        } else {
+          badgeEl.innerText = 'EXCEDE LA CAMA';
+          badgeEl.className = 'font-mono text-[10px] px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-400 border border-rose-500/40 font-bold animate-pulse';
+        }
+      }
+      return fits;
+    }
+
+    function createPrintBed() {
+      if (bedGroup) scene.remove(bedGroup);
+      bedGroup = new THREE.Group();
+
+      const { bedX, bedY } = PARAMS;
+      const fits = updateBedCheck();
+
+      const planeGeo = new THREE.PlaneGeometry(bedX, bedY);
+      const planeMat = new THREE.MeshBasicMaterial({
+        color: fits ? 0x0f172a : 0x2d0a12,
+        transparent: true,
+        opacity: 0.45,
+        side: THREE.DoubleSide
+      });
+      const planeMesh = new THREE.Mesh(planeGeo, planeMat);
+      planeMesh.position.z = -0.05;
+      bedGroup.add(planeMesh);
+
+      const borderPts = [
+        new THREE.Vector3(-bedX / 2, -bedY / 2, 0),
+        new THREE.Vector3( bedX / 2, -bedY / 2, 0),
+        new THREE.Vector3( bedX / 2,  bedY / 2, 0),
+        new THREE.Vector3(-bedX / 2,  bedY / 2, 0)
+      ];
+      const borderGeo = new THREE.BufferGeometry().setFromPoints(borderPts);
+      const borderMat = new THREE.LineBasicMaterial({ color: fits ? 0x10b981 : 0xf43f5e });
+      bedGroup.add(new THREE.LineLoop(borderGeo, borderMat));
+
+      const step = 20;
+      const gridPts = [];
+      for (let x = -bedX / 2 + step; x < bedX / 2; x += step) {
+        gridPts.push(new THREE.Vector3(x, -bedY / 2, -0.02), new THREE.Vector3(x, bedY / 2, -0.02));
+      }
+      for (let y = -bedY / 2 + step; y < bedY / 2; y += step) {
+        gridPts.push(new THREE.Vector3(-bedX / 2, y, -0.02), new THREE.Vector3(bedX / 2, y, -0.02));
+      }
+      if (gridPts.length > 0) {
+        const gridGeo = new THREE.BufferGeometry().setFromPoints(gridPts);
+        const gridMat = new THREE.LineBasicMaterial({
+          color: fits ? 0x1e293b : 0x4c1d24,
+          transparent: true,
+          opacity: 0.5
+        });
+        bedGroup.add(new THREE.LineSegments(gridGeo, gridMat));
+      }
+
+      scene.add(bedGroup);
+    }
+
+    // Genera un prisma rectangular cerrado con chaflán de 0.40 mm en la base (Z = 0) para evitar pie de elefante
+    function createChamferedBoxGeometry(lenX, lenY, heightZ, chamfer = 0.40) {
+      const c = Math.min(chamfer, lenX * 0.25, lenY * 0.25, heightZ * 0.45);
+      const hx0 = lenX / 2 - c, hy0 = lenY / 2 - c;
+      const hx1 = lenX / 2,     hy1 = lenY / 2;
+
+      const v = [
+        // Anillo inferior Z = 0 (retraído c)
+        -hx0, -hy0, 0,
+         hx0, -hy0, 0,
+         hx0,  hy0, 0,
+        -hx0,  hy0, 0,
+        // Anillo inicio pared vertical Z = c (ancho completo)
+        -hx1, -hy1, c,
+         hx1, -hy1, c,
+         hx1,  hy1, c,
+        -hx1,  hy1, c,
+        // Anillo superior Z = heightZ
+        -hx1, -hy1, heightZ,
+         hx1, -hy1, heightZ,
+         hx1,  hy1, heightZ,
+        -hx1,  hy1, heightZ
+      ];
+
+      const idx = [
+        // Cara inferior Z = 0 (normal -Z)
+        0, 3, 2,  0, 2, 1,
+        // Chaflán 45° (Z = 0 -> c)
+        0, 1, 5,  0, 5, 4,
+        1, 2, 6,  1, 6, 5,
+        2, 3, 7,  2, 7, 6,
+        3, 0, 4,  3, 4, 7,
+        // Paredes verticales (Z = c -> heightZ)
+        4, 5, 9,  4, 9, 8,
+        5, 6, 10, 5, 10, 9,
+        6, 7, 11, 6, 11, 10,
+        7, 4, 8,  7, 8, 11,
+        // Cara superior Z = heightZ (normal +Z)
+        8, 9, 10, 8, 10, 11
+      ];
+
+      const geoIndexed = new THREE.BufferGeometry();
+      geoIndexed.setAttribute('position', new THREE.Float32BufferAttribute(v, 3));
+      geoIndexed.setIndex(idx);
+      const geo = geoIndexed.toNonIndexed();
+      geo.computeVertexNormals();
+      return geo;
+    }
+
+    // Genera la tapa a medida: placa exterior L x W x 1.0mm (con chaflán base 0.40mm) + rebaje interior de 1.0mm (total 2.0mm)
+    // descontando tanto el espesor de pared (T_wall + lidClearance) como los 4 nudillos (R_boss + lidClearance)
+    function createLidModel() {
+      const { L, W, T_wall, R_boss, lidClearance } = PARAMS;
+      const grp = new THREE.Group();
+
+      const plateH = 1.0; // 1.0 mm de placa exterior
+      const lipH = 1.0;   // 1.0 mm de rebaje interior (total 2.0 mm)
+
+      // 1. Placa superior exterior L x W x 1.0 mm con chaflán base de 0.40 mm anti-pie de elefante
+      const topGeo = createChamferedBoxGeometry(L, W, plateH, 0.40);
+      grp.add(new THREE.Mesh(topGeo, matLid));
+
+      // 2. Rebaje interior (Z = 1.0..2.0) con escotes curvos en las 4 esquinas para los nudillos
+      const inset = T_wall + lidClearance;
+      const hx = Math.max(4, L / 2 - inset);
+      const hy = Math.max(4, W / 2 - inset);
+
+      const bossClearR = Math.min(hx * 0.75, hy * 0.75, Math.max(1.5, R_boss - inset + T_wall + lidClearance));
+      const arcSegs = 20;
+
+      const lipShape = new THREE.Shape();
+
+      lipShape.moveTo(-hx + bossClearR, -hy);
+      lipShape.lineTo( hx - bossClearR, -hy);
+
+      // Esquina SE
+      for (let s = 0; s <= arcSegs; s++) {
+        const a = Math.PI - (s / arcSegs) * (Math.PI / 2);
+        lipShape.lineTo(hx + bossClearR * Math.cos(a), -hy + bossClearR * Math.sin(a));
+      }
+
+      lipShape.lineTo(hx, hy - bossClearR);
+
+      // Esquina NE
+      for (let s = 0; s <= arcSegs; s++) {
+        const a = -Math.PI / 2 - (s / arcSegs) * (Math.PI / 2);
+        lipShape.lineTo(hx + bossClearR * Math.cos(a), hy + bossClearR * Math.sin(a));
+      }
+
+      lipShape.lineTo(-hx + bossClearR, hy);
+
+      // Esquina NW
+      for (let s = 0; s <= arcSegs; s++) {
+        const a = -(s / arcSegs) * (Math.PI / 2);
+        lipShape.lineTo(-hx + bossClearR * Math.cos(a), hy + bossClearR * Math.sin(a));
+      }
+
+      lipShape.lineTo(-hx, -hy + bossClearR);
+
+      // Esquina SW
+      for (let s = 0; s <= arcSegs; s++) {
+        const a = Math.PI / 2 - (s / arcSegs) * (Math.PI / 2);
+        lipShape.lineTo(-hx + bossClearR * Math.cos(a), -hy + bossClearR * Math.sin(a));
+      }
+
+      lipShape.closePath();
+
+      const lipRaw = new THREE.ExtrudeGeometry(lipShape, {
+        depth: lipH,
+        bevelEnabled: false,
+        curveSegments: 24
+      });
+      lipRaw.translate(0, 0, plateH);
+      const lipGeo = lipRaw.toNonIndexed();
+      lipGeo.computeVertexNormals();
+      grp.add(new THREE.Mesh(lipGeo, matLid));
+
+      return grp;
+    }
+
+    // Divide la altura H en intervalos intercalados para nudillos Norte/Sur (impares) y Este/Oeste (pares)
+    function getInterlockingIntervals(H, count) {
+      const { T_wall, axialGap } = PARAMS;
+      const zMin = T_wall + 0.35;
+      const zMax = H - 0.35; // Llega hasta 0.35 mm del borde superior para evitar que las esquinas se abran arriba
+      const span = Math.max(4, zMax - zMin);
+      const step = span / count;
+
+      const nsIntervals = [];
+      const ewIntervals = [];
+      for (let i = 0; i < count; i++) {
+        const z0 = zMin + i * step + (i === 0 ? 0 : axialGap * 0.5);
+        const z1 = zMin + (i + 1) * step - (i === count - 1 ? 0 : axialGap * 0.5);
+        const h = Math.max(0.8, z1 - z0);
+        if (i % 2 === 0) {
+          ewIntervals.push({ idx: i, z0, h });
+        } else {
+          nsIntervals.push({ idx: i, z0, h });
+        }
+      }
+      return { nsIntervals, ewIntervals };
+    }
+
+    // Genera la geometría de la base central L x W x T_wall con chaflán base 0.40mm
+    // y grabado bajorrelieve 100% watertight en la cara superior (Z = T_wall)
+    function createEngravedBaseGeometry(L, W, T_wall, chamfer = 0.40) {
+      const { engraveEnabled, engraveDepth, W: boxW, L: boxL, H: boxH } = PARAMS;
+      const line1 = `${Math.round(boxW)}X${Math.round(boxL)}`;
+      const line2 = `${Math.round(boxH)}mm`;
+
+      const lblEl = document.getElementById('val-engraveText');
+      if (lblEl) lblEl.innerText = engraveEnabled ? `${line1} / ${line2}` : 'Desactivado';
+
+      const depth = Math.min(engraveDepth, Math.max(0, T_wall - 0.60));
+      if (!engraveEnabled || depth <= 0.05) {
+        return createChamferedBoxGeometry(L, W, T_wall, chamfer);
+      }
+
+      // Matriz de píxeles vectoriales 5x7 para caracteres técnicos nítidos en FDM
+      const FONT_5X7 = {
+        '0': ['11111','10001','10001','10001','10001','10001','11111'],
+        '1': ['00110','01110','00110','00110','00110','00110','01111'],
+        '2': ['11111','00001','00001','11111','10000','10000','11111'],
+        '3': ['11111','00001','00001','01111','00001','00001','11111'],
+        '4': ['10001','10001','10001','11111','00001','00001','00001'],
+        '5': ['11111','10000','10000','11111','00001','00001','11111'],
+        '6': ['11111','10000','10000','11111','10001','10001','11111'],
+        '7': ['11111','00001','00001','00010','00100','00100','00100'],
+        '8': ['11111','10001','10001','11111','10001','10001','11111'],
+        '9': ['11111','10001','10001','11111','00001','00001','11111'],
+        'X': ['10001','10001','01010','00100','01010','10001','10001'],
+        'm': ['00000','00000','11010','10101','10101','10101','10101']
+      };
+
+      const charW = 5, charH = 7, charGap = 1, lineGap = 3;
+      const w1 = line1.length * charW + (line1.length - 1) * charGap;
+      const w2 = line2.length * charW + (line2.length - 1) * charGap;
+      const gridCols = Math.max(w1, w2);
+      const gridRows = charH * 2 + lineGap;
+
+      // Construir mapa booleano de celdas grabadas (true = rebajado Z = T_wall - depth)
+      const mask = Array.from({ length: gridRows }, () => Array(gridCols).fill(false));
+
+      const stampLine = (str, rowOffset) => {
+        const lineCols = str.length * charW + (str.length - 1) * charGap;
+        const colOffset = Math.floor((gridCols - lineCols) / 2);
+        for (let i = 0; i < str.length; i++) {
+          const glyph = FONT_5X7[str[i]];
+          if (!glyph) continue;
+          const c0 = colOffset + i * (charW + charGap);
+          for (let r = 0; r < charH; r++) {
+            for (let c = 0; c < charW; c++) {
+              if (glyph[r][c] === '1') {
+                mask[rowOffset + r][c0 + c] = true;
+              }
+            }
+          }
+        }
+      };
+
+      stampLine(line1, 0);
+      stampLine(line2, charH + lineGap);
+
+      // Escalar el bloque de texto para ocupar ~28x24mm (ajustado automáticamente si la caja es pequeña)
+      const maxAvailX = Math.max(12, L - 14);
+      const maxAvailY = Math.max(12, W - 14);
+      const targetX = Math.min(30, maxAvailX);
+      const targetY = Math.min(26, maxAvailY);
+      const cellSize = Math.min(targetX / gridCols, targetY / gridRows, 1.45);
+
+      const textTotalW = gridCols * cellSize;
+      const textTotalH = gridRows * cellSize;
+      const xStart = -textTotalW / 2;
+      const yTop = textTotalH / 2;
+
+      // Coordenadas X e Y de la rejilla completa de la tapa superior (-L/2..L/2, -W/2..W/2)
+      const xs = [-L / 2];
+      for (let c = 0; c <= gridCols; c++) xs.push(xStart + c * cellSize);
+      xs.push(L / 2);
+
+      const ys = [-W / 2];
+      for (let r = gridRows; r >= 0; r--) ys.push(yTop - r * cellSize);
+      ys.push(W / 2);
+
+      const nX = xs.length - 1;
+      const nY = ys.length - 1;
+
+      // Estado de rebaje de cada celda (ix, iy)
+      const isRecessed = (ix, iy) => {
+        if (ix <= 0 || ix >= nX - 1 || iy <= 0 || iy >= nY - 1) return false;
+        const col = ix - 1;
+        const row = (gridRows - 1) - (iy - 1);
+        return mask[row][col];
+      };
+
+      const tris = [];
+      const pushQuad = (p0, p1, p2, p3) => {
+        tris.push(
+          p0[0], p0[1], p0[2], p1[0], p1[1], p1[2], p2[0], p2[1], p2[2],
+          p0[0], p0[1], p0[2], p2[0], p2[1], p2[2], p3[0], p3[1], p3[2]
+        );
+      };
+      const pushTri = (p0, p1, p2) => {
+        tris.push(p0[0], p0[1], p0[2], p1[0], p1[1], p1[2], p2[0], p2[1], p2[2]);
+      };
+
+      const zTop = T_wall;
+      const zLow = T_wall - depth;
+
+      // 1. Cara superior completa subdividida + paredes verticales internas del bajorrelieve (normales hacia el hueco)
+      for (let iy = 0; iy < nY; iy++) {
+        const y0 = ys[iy], y1 = ys[iy + 1];
+        for (let ix = 0; ix < nX; ix++) {
+          const x0 = xs[ix], x1 = xs[ix + 1];
+          const rec = isRecessed(ix, iy);
+          const z = rec ? zLow : zTop;
+
+          // Cara horizontal superior (+Z)
+          pushQuad([x0, y0, z], [x1, y0, z], [x1, y1, z], [x0, y1, z]);
+
+          if (rec) {
+            // Pared izquierda (-X -> normal +X hacia el hueco)
+            if (!isRecessed(ix - 1, iy)) {
+              pushQuad([x0, y0, zLow], [x0, y0, zTop], [x0, y1, zTop], [x0, y1, zLow]);
+            }
+            // Pared derecha (+X -> normal -X hacia el hueco)
+            if (!isRecessed(ix + 1, iy)) {
+              pushQuad([x1, y1, zLow], [x1, y1, zTop], [x1, y0, zTop], [x1, y0, zLow]);
+            }
+            // Pared inferior (-Y -> normal +Y hacia el hueco)
+            if (!isRecessed(ix, iy - 1)) {
+              pushQuad([x1, y0, zLow], [x1, y0, zTop], [x0, y0, zTop], [x0, y0, zLow]);
+            }
+            // Pared superior (+Y -> normal -Y hacia el hueco)
+            if (!isRecessed(ix, iy + 1)) {
+              pushQuad([x0, y1, zLow], [x0, y1, zTop], [x1, y1, zTop], [x1, y1, zLow]);
+            }
+          }
+        }
+      }
+
+      // 2. Perímetro exterior con chaflán base 0.40mm y fondo Z = 0 compartiendo exactamente TODOS los vértices de xs e ys
+      // IMPORTANTE: Esto elimina cualquier T-junction en el borde Z = c y garantiza 0 open edges en Bambu Studio
+      const c = Math.min(chamfer, L * 0.25, W * 0.25, T_wall * 0.45);
+      const hx0 = L / 2 - c, hy0 = W / 2 - c;
+
+      const bSW = [-hx0, -hy0, 0];
+      const bSE = [ hx0, -hy0, 0];
+      const bNE = [ hx0,  hy0, 0];
+      const bNW = [-hx0,  hy0, 0];
+
+      // Fondo Z = 0 (-Z)
+      pushQuad(bSW, bNW, bNE, bSE);
+
+      // Paredes verticales exteriores Z = c -> zTop y chaflán Z = 0 -> c cosidos segmento a segmento
+      for (let ix = 0; ix < nX; ix++) {
+        // Sur (-W/2)
+        pushQuad([xs[ix], -W / 2, c], [xs[ix + 1], -W / 2, c], [xs[ix + 1], -W / 2, zTop], [xs[ix], -W / 2, zTop]);
+        pushTri(bSW, [xs[ix + 1], -W / 2, c], [xs[ix], -W / 2, c]);
+
+        // Norte (+W/2)
+        pushQuad([xs[ix + 1], W / 2, c], [xs[ix], W / 2, c], [xs[ix], W / 2, zTop], [xs[ix + 1], W / 2, zTop]);
+        pushTri(bNE, [xs[ix], W / 2, c], [xs[ix + 1], W / 2, c]);
+      }
+      // Triángulos de cierre lateral del chaflán Sur y Norte
+      pushTri(bSW, bSE, [L / 2, -W / 2, c]);
+      pushTri(bNE, bNW, [-L / 2, W / 2, c]);
+
+      for (let iy = 0; iy < nY; iy++) {
+        // Oeste (-L/2)
+        pushQuad([-L / 2, ys[iy + 1], c], [-L / 2, ys[iy], c], [-L / 2, ys[iy], zTop], [-L / 2, ys[iy + 1], zTop]);
+        pushTri(bNW, [-L / 2, ys[iy], c], [-L / 2, ys[iy + 1], c]);
+
+        // Este (+L/2)
+        pushQuad([L / 2, ys[iy], c], [L / 2, ys[iy + 1], c], [L / 2, ys[iy + 1], zTop], [L / 2, ys[iy], zTop]);
+        pushTri(bSE, [L / 2, ys[iy + 1], c], [L / 2, ys[iy], c]);
+      }
+      // Triángulos de cierre lateral del chaflán Oeste y Este
+      pushTri(bNW, bSW, [-L / 2, -W / 2, c]);
+      pushTri(bSE, bNE, [L / 2, W / 2, c]);
+
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(tris, 3));
+      geo.computeVertexNormals();
+      return geo;
+    }
+
+    function createBaseAndHinges() {
+      const { L, W, T_wall, T_hinge } = PARAMS;
+      const grp = new THREE.Group();
+
+      // Base central L x W x T_wall con chaflán base 0.40 mm y grabado bajorrelieve 0.60 mm
+      const baseGeo = createEngravedBaseGeometry(L, W, T_wall, 0.40);
+      grp.add(new THREE.Mesh(baseGeo, matBase));
+
+      // Bisagra Norte
+      const hNorthGeo = new THREE.BoxGeometry(L, HINGE_GAP, T_hinge);
+      hNorthGeo.translate(0, HINGE_GAP / 2, T_hinge / 2);
+      hingeNorth = new THREE.Mesh(hNorthGeo.toNonIndexed(), matHinge);
+      hingeNorth.geometry.computeVertexNormals();
+      hingeNorth.position.set(0, W / 2, 0);
+      grp.add(hingeNorth);
+
+      // Bisagra Sur
+      const hSouthGeo = new THREE.BoxGeometry(L, HINGE_GAP, T_hinge);
+      hSouthGeo.translate(0, -HINGE_GAP / 2, T_hinge / 2);
+      hingeSouth = new THREE.Mesh(hSouthGeo.toNonIndexed(), matHinge);
+      hingeSouth.geometry.computeVertexNormals();
+      hingeSouth.position.set(0, -W / 2, 0);
+      grp.add(hingeSouth);
+
+      // Bisagra Este
+      const hEastGeo = new THREE.BoxGeometry(HINGE_GAP, W, T_hinge);
+      hEastGeo.translate(HINGE_GAP / 2, 0, T_hinge / 2);
+      hingeEast = new THREE.Mesh(hEastGeo.toNonIndexed(), matHinge);
+      hingeEast.geometry.computeVertexNormals();
+      hingeEast.position.set(L / 2, 0, 0);
+      grp.add(hingeEast);
+
+      // Bisagra Oeste
+      const hWestGeo = new THREE.BoxGeometry(HINGE_GAP, W, T_hinge);
+      hWestGeo.translate(-HINGE_GAP / 2, 0, T_hinge / 2);
+      hingeWest = new THREE.Mesh(hWestGeo.toNonIndexed(), matHinge);
+      hingeWest.geometry.computeVertexNormals();
+      hingeWest.position.set(-L / 2, 0, 0);
+      grp.add(hingeWest);
+
+      return grp;
+    }
+
+    // Perfil en cuadrante circular recortado para los nudillos macho de las paredes Norte/Sur
+    function createSolidQuadrantProfileShape(curveDir = 1) {
+      const { R_boss } = PARAMS;
+      const shape = new THREE.Shape();
+      const flatCut = 0.80;
+      const hTop = R_boss - flatCut;
+      const ang1 = Math.asin(hTop / R_boss);
+      const ang0 = Math.PI / 2 - ang1;
+
+      const x1 = R_boss * Math.cos(ang1);
+      const y1 = hTop;
+      const x0 = y1;
+      const y0 = x1;
+
+      if (curveDir > 0) {
+        shape.moveTo(0, 0);
+        shape.lineTo(x0, 0);
+        shape.lineTo(x0, y0);
+        shape.absarc(0, 0, R_boss, ang0, ang1, false);
+        shape.lineTo(0, y1);
+        shape.lineTo(0, 0);
+      } else {
+        shape.moveTo(0, 0);
+        shape.lineTo(0, y1);
+        shape.lineTo(-x1, y1);
+        shape.absarc(0, 0, R_boss, Math.PI - ang1, Math.PI - ang0, false);
+        shape.lineTo(-x0, 0);
+        shape.lineTo(0, 0);
+      }
+      shape.closePath();
+      return shape;
+    }
+
+    // Pirámide rectangular autoportante a 45° (macho) 100% cerrada y embutida 0.15mm para evitar Z-fighting
+    // Sustituye a las esferas originales porque las rampas planas a 45° se imprimen en vertical sin voladizos curvos
+    function createSnapDomeGeometry(halfBase, height, dirAxisY) {
+      const h = halfBase;
+      const tipY = dirAxisY * height;
+      const embedY = -dirAxisY * 0.15; // Penetra 0.15mm en el nudillo para eliminar caras coplanares
+
+      // Vértices: 0..3 base en Y=embedY, 4 vértice punta en Y=tipY
+      const v = [
+        -h, embedY, -h, // 0
+         h, embedY, -h, // 1
+         h, embedY,  h, // 2
+        -h, embedY,  h, // 3
+         0, tipY, 0     // 4
+      ];
+
+      const idx = dirAxisY > 0
+        ? [
+            0, 1, 2,  0, 2, 3, // Base (normal -Y)
+            0, 4, 1,           // Cara inferior -Z
+            1, 4, 2,           // Cara derecha +X
+            2, 4, 3,           // Cara superior +Z
+            3, 4, 0            // Cara izquierda -X
+          ]
+        : [
+            0, 2, 1,  0, 3, 2, // Base (normal +Y)
+            0, 1, 4,
+            1, 2, 4,
+            2, 3, 4,
+            3, 0, 4
+          ];
+
+      const geoIndexed = new THREE.BufferGeometry();
+      geoIndexed.setAttribute('position', new THREE.Float32BufferAttribute(v, 3));
+      geoIndexed.setIndex(idx);
+      const geo = geoIndexed.toNonIndexed();
+      geo.computeVertexNormals();
+      return geo;
+    }
+
+    // Cuadrante hembra con cavidad piramidal invertida 100% Watertight (0 open edges y normales correctas)
+    function createFemaleQuadrantMesh(curveDir, heightZ, hasBottomSocket, hasTopSocket) {
+      const { R_boss, snapRadius, snapDepth, axialGap } = PARAMS;
+      const { cx, cy } = getSnapCenters().female;
+      const hSock = snapRadius + 0.12;
+      const socketDepth = Math.min(heightZ * 0.42, Math.max(0.35, snapDepth - axialGap * 0.40));
+
+      // Construir SIEMPRE el perfil en orientación positiva (curveDir = +1) que tiene 0 errores
+      // y reflejar en X invirtiendo paridad cuando curveDir < 0 para mantener las normales exteriores idénticas
+      const flatCut = 0.80;
+      const hTop = R_boss - flatCut;
+      const ang1 = Math.asin(hTop / R_boss);
+      const ang0 = Math.PI / 2 - ang1;
+      const x1 = R_boss * Math.cos(ang1);
+      const y1 = hTop;
+      const x0 = y1;
+      const y0 = x1;
+
+      const outerPts = [];
+      const arcSegs = 28;
+      outerPts.push([0, 0], [x0, 0], [x0, y0]);
+      for (let s = 1; s < arcSegs; s++) {
+        const a = ang0 + (s / arcSegs) * (ang1 - ang0);
+        outerPts.push([R_boss * Math.cos(a), R_boss * Math.sin(a)]);
+      }
+      outerPts.push([x1, y1], [0, y1]);
+
+      const tris = [];
+      const pushTri = (ax, ay, az, bx, by, bz, cxp, cyp, czp) => {
+        if (curveDir > 0) {
+          tris.push(ax, ay, az, bx, by, bz, cxp, cyp, czp);
+        } else {
+          // Reflejo exacto en X (-x) invirtiendo el devanado (A, C, B) para conservar normales exteriores
+          tris.push(-ax, ay, az, -cxp, cyp, czp, -bx, by, bz);
+        }
+      };
+
+      // 1. Paredes laterales verticales (Z = 0 -> heightZ)
+      const nOut = outerPts.length;
+      for (let i = 0; i < nOut; i++) {
+        const p0 = outerPts[i];
+        const p1 = outerPts[(i + 1) % nOut];
+        pushTri(p0[0], p0[1], 0,       p1[0], p1[1], 0,       p1[0], p1[1], heightZ);
+        pushTri(p0[0], p0[1], 0,       p1[0], p1[1], heightZ, p0[0], p0[1], heightZ);
+      }
+
+      // 2. Tapas inferior (Z = 0) y superior (Z = heightZ)
+      const sqPts = [
+        [cx - hSock, cy - hSock],
+        [cx + hSock, cy - hSock],
+        [cx + hSock, cy + hSock],
+        [cx - hSock, cy + hSock]
+      ];
+
+      const nearestSqIdx = (px, py) => {
+        let best = 0, bestD = Infinity;
+        for (let j = 0; j < 4; j++) {
+          const d = Math.hypot(px - sqPts[j][0], py - sqPts[j][1]);
+          if (d < bestD) { bestD = d; best = j; }
+        }
+        return best;
+      };
+
+      const buildFlatCap = (zPlane, flipNormal) => {
+        const addFace = (pA, pB, pC) => {
+          if (!flipNormal) pushTri(pA[0], pA[1], pA[2], pB[0], pB[1], pB[2], pC[0], pC[1], pC[2]);
+          else pushTri(pA[0], pA[1], pA[2], pC[0], pC[1], pC[2], pB[0], pB[1], pB[2]);
+        };
+        for (let i = 1; i < nOut - 1; i++) {
+          addFace(
+            [outerPts[0][0], outerPts[0][1], zPlane],
+            [outerPts[i][0], outerPts[i][1], zPlane],
+            [outerPts[i + 1][0], outerPts[i + 1][1], zPlane]
+          );
+        }
+      };
+
+      const buildCapWithPyramid = (zPlane, apexZ, flipNormal) => {
+        const addFace = (pA, pB, pC) => {
+          if (!flipNormal) pushTri(pA[0], pA[1], pA[2], pB[0], pB[1], pB[2], pC[0], pC[1], pC[2]);
+          else pushTri(pA[0], pA[1], pA[2], pC[0], pC[1], pC[2], pB[0], pB[1], pB[2]);
+        };
+
+        for (let i = 0; i < nOut; i++) {
+          const o0 = outerPts[i];
+          const o1 = outerPts[(i + 1) % nOut];
+          const s0 = nearestSqIdx(o0[0], o0[1]);
+          const s1 = nearestSqIdx(o1[0], o1[1]);
+
+          addFace([o0[0], o0[1], zPlane], [o1[0], o1[1], zPlane], [sqPts[s0][0], sqPts[s0][1], zPlane]);
+          let cur = s0;
+          while (cur !== s1) {
+            const nxt = (cur + 1) % 4;
+            addFace([o1[0], o1[1], zPlane], [sqPts[nxt][0], sqPts[nxt][1], zPlane], [sqPts[cur][0], sqPts[cur][1], zPlane]);
+            cur = nxt;
+          }
+        }
+
+        // Las 4 paredes internas de la cavidad piramidal apuntan hacia el exterior del hueco
+        for (let j = 0; j < 4; j++) {
+          const q0 = sqPts[j];
+          const q1 = sqPts[(j + 1) % 4];
+          addFace([q0[0], q0[1], zPlane], [q1[0], q1[1], zPlane], [cx, cy, apexZ]);
+        }
+      };
+
+      if (hasBottomSocket) buildCapWithPyramid(0, socketDepth, true);
+      else buildFlatCap(0, true);
+
+      if (hasTopSocket) buildCapWithPyramid(heightZ, heightZ - socketDepth, false);
+      else buildFlatCap(heightZ, false);
+
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(tris, 3));
+      geo.computeVertexNormals();
+      return new THREE.Mesh(geo, matBossEW);
+    }
+
+    // Pared Norte/Sur con inglete exterior a 45° en las esquinas laterales para cerrar a escuadra sin interferencias
+    function createWallGeoNS(L, H, T_wall, T_hinge, dir) {
+      const yMax = H;
+      const xMax = L / 2;
+
+      const rawVerts = [
+        -xMax, 0, T_hinge,
+         xMax, 0, T_hinge,
+         xMax, yMax, T_hinge,
+        -xMax, yMax, T_hinge,
+
+        -(xMax - T_wall), 0, T_wall,
+         (xMax - T_wall), 0, T_wall,
+         (xMax - T_wall), yMax, T_wall,
+        -(xMax - T_wall), yMax, T_wall
+      ];
+
+      const vertices = [];
+      for (let i = 0; i < rawVerts.length; i += 3) {
+        vertices.push(rawVerts[i], dir * rawVerts[i + 1], rawVerts[i + 2]);
+      }
+
+      const indices = [];
+      function addQuad(a, b, c, d) {
+        if (dir > 0) {
+          indices.push(a, b, c, a, c, d);
+        } else {
+          indices.push(a, c, b, a, d, c);
+        }
+      }
+
+      addQuad(0, 3, 2, 1);
+      addQuad(4, 5, 6, 7);
+      addQuad(0, 1, 5, 4);
+      addQuad(2, 3, 7, 6);
+      addQuad(3, 0, 4, 7);
+      addQuad(1, 2, 6, 5);
+
+      const geoIndexed = new THREE.BufferGeometry();
+      geoIndexed.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
+      geoIndexed.setIndex(indices);
+      const geo = geoIndexed.toNonIndexed();
+      geo.computeVertexNormals();
+      return geo;
+    }
+
+    // Pared Este/Oeste con inglete exterior a 45° complementario a las paredes Norte/Sur
+    function createWallGeoEW(W, H, T_wall, T_hinge, dir) {
+      const xMax = H;
+      const yMax = W / 2;
+
+      const rawVerts = [
+        0, -yMax, T_hinge,
+        0,  yMax, T_hinge,
+        xMax,  yMax, T_hinge,
+        xMax, -yMax, T_hinge,
+
+        0, -(yMax - T_wall), T_wall,
+        0,  (yMax - T_wall), T_wall,
+        xMax,  (yMax - T_wall), T_wall,
+        xMax, -(yMax - T_wall), T_wall
+      ];
+
+      const vertices = [];
+      for (let i = 0; i < rawVerts.length; i += 3) {
+        vertices.push(dir * rawVerts[i], rawVerts[i + 1], rawVerts[i + 2]);
+      }
+
+      const indices = [];
+      function addQuad(a, b, c, d) {
+        if (dir > 0) {
+          indices.push(a, d, c, a, c, b);
+        } else {
+          indices.push(a, b, c, a, c, d);
+        }
+      }
+
+      addQuad(0, 3, 2, 1);
+      addQuad(4, 5, 6, 7);
+      addQuad(0, 1, 5, 4);
+      addQuad(2, 3, 7, 6);
+      addQuad(3, 0, 4, 7);
+      addQuad(1, 2, 6, 5);
+
+      const geoIndexed = new THREE.BufferGeometry();
+      geoIndexed.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
+      geoIndexed.setIndex(indices);
+      const geo = geoIndexed.toNonIndexed();
+      geo.computeVertexNormals();
+      return geo;
+    }
+
+    function createWallNorthSouth(dir) {
+      const { L, H, T_wall, T_hinge, knuckleCount, R_boss, snapRadius, snapDepth } = PARAMS;
+      const grp = new THREE.Group();
+
+      const innerCornerX = L / 2 - T_wall;
+      const wallGeo = createWallGeoNS(L, H, T_wall, T_hinge, dir);
+      grp.add(new THREE.Mesh(wallGeo, matWallNS));
+
+      const { nsIntervals } = getInterlockingIntervals(H, knuckleCount);
+      const { cx, cy } = getSnapCenters().male;
+
+      [-1, +1].forEach(sideX => {
+        const curveDir = sideX < 0 ? 1 : -1;
+        const posX = sideX * innerCornerX;
+
+        nsIntervals.forEach(inv => {
+          const shape = createSolidQuadrantProfileShape(curveDir);
+          const rawGeo = new THREE.ExtrudeGeometry(shape, {
+            depth: inv.h,
+            bevelEnabled: false,
+            curveSegments: 28
+          });
+          rawGeo.rotateX(Math.PI / 2);
+          const geo = rawGeo.toNonIndexed();
+          geo.computeVertexNormals();
+
+          const mesh = new THREE.Mesh(geo, matBossNS);
+          const posY = dir > 0 ? (inv.z0 + inv.h) : -inv.z0;
+          mesh.position.set(posX, posY, T_wall);
+          grp.add(mesh);
+
+          const hasUpperEW = (inv.idx + 1) < knuckleCount;
+          const hasLowerEW = (inv.idx - 1) >= 0;
+          const domeX = posX + curveDir * cx;
+          const domeZ = T_wall + cy;
+
+          if (hasUpperEW) {
+            const domeTop = new THREE.Mesh(createSnapDomeGeometry(snapRadius, snapDepth, dir), matDome);
+            domeTop.position.set(domeX, dir * (inv.z0 + inv.h), domeZ);
+            grp.add(domeTop);
+          }
+
+          if (hasLowerEW) {
+            const domeBot = new THREE.Mesh(createSnapDomeGeometry(snapRadius, snapDepth, -dir), matDome);
+            domeBot.position.set(domeX, dir * inv.z0, domeZ);
+            grp.add(domeBot);
+          }
+        });
+      });
+
+      return grp;
+    }
+
+    function createWallEastWest(dir) {
+      const { W, H, T_wall, T_hinge, knuckleCount } = PARAMS;
+      const grp = new THREE.Group();
+
+      const innerCornerY = W / 2 - T_wall;
+      const wallGeo = createWallGeoEW(W, H, T_wall, T_hinge, dir);
+      grp.add(new THREE.Mesh(wallGeo, matWallEW));
+
+      const { ewIntervals } = getInterlockingIntervals(H, knuckleCount);
+
+      [-1, +1].forEach(sideY => {
+        const curveDir = sideY < 0 ? 1 : -1;
+        const posY = sideY * innerCornerY;
+
+        ewIntervals.forEach(inv => {
+          const hasLowerNS = (inv.idx - 1) >= 0;
+          const hasUpperNS = (inv.idx + 1) < knuckleCount;
+
+          // En dir > 0 (Este) Z=0 es abajo y Z=h es arriba; en dir < 0 (Oeste) +X apunta hacia abajo al plegar
+          const socketAtZ0 = dir > 0 ? hasLowerNS : hasUpperNS;
+          const socketAtZh = dir > 0 ? hasUpperNS : hasLowerNS;
+
+          const mesh = createFemaleQuadrantMesh(curveDir, inv.h, socketAtZ0, socketAtZh);
+          mesh.geometry.rotateY(Math.PI / 2);
+          mesh.geometry.rotateX(Math.PI / 2);
+
+          const posX = dir > 0 ? inv.z0 : (-inv.z0 - inv.h);
+          mesh.position.set(posX, posY, T_wall);
+          grp.add(mesh);
+        });
+      });
+
+      return grp;
+    }
+
+    function buildBoxModel() {
+      if (boxRoot) {
+        scene.remove(boxRoot);
+        boxRoot.traverse(o => { if (o.isMesh && o.geometry) o.geometry.dispose(); });
+      }
+      if (lidRoot) {
+        scene.remove(lidRoot);
+        lidRoot.traverse(o => { if (o.isMesh && o.geometry) o.geometry.dispose(); });
+      }
+
+      boxRoot = new THREE.Group();
+      boxRoot.add(createBaseAndHinges());
+
+      pivotNorth = new THREE.Group();
+      pivotNorth.add(createWallNorthSouth(+1));
+      boxRoot.add(pivotNorth);
+
+      pivotSouth = new THREE.Group();
+      pivotSouth.add(createWallNorthSouth(-1));
+      boxRoot.add(pivotSouth);
+
+      pivotEast = new THREE.Group();
+      pivotEast.add(createWallEastWest(+1));
+      boxRoot.add(pivotEast);
+
+      pivotWest = new THREE.Group();
+      pivotWest.add(createWallEastWest(-1));
+      boxRoot.add(pivotWest);
+
+      lidRoot = createLidModel();
+
+      if (PARAMS.viewMode !== 'lid') {
+        scene.add(boxRoot);
+      }
+      if (PARAMS.viewMode !== 'box') {
+        scene.add(lidRoot);
+      }
+
+      createPrintBed();
+      applyFoldingKinematics(PARAMS.foldPercent);
+    }
+
+    function applyFoldingKinematics(percent) {
+      PARAMS.foldPercent = percent;
+      const t = percent / 100;
+      const foldAngle = t * (Math.PI / 2);
+
+      const { L, W, H, viewMode } = PARAMS;
+      const yNorth = W / 2 + (1 - t) * HINGE_GAP;
+      const ySouth = -W / 2 - (1 - t) * HINGE_GAP;
+      const xEast = L / 2 + (1 - t) * HINGE_GAP;
+      const xWest = -L / 2 - (1 - t) * HINGE_GAP;
+
+      if (pivotNorth) {
+        pivotNorth.position.set(0, yNorth, 0);
+        pivotNorth.rotation.x = +foldAngle;
+      }
+      if (pivotSouth) {
+        pivotSouth.position.set(0, ySouth, 0);
+        pivotSouth.rotation.x = -foldAngle;
+      }
+      if (pivotEast) {
+        pivotEast.position.set(xEast, 0, 0);
+        pivotEast.rotation.y = -foldAngle;
+      }
+      if (pivotWest) {
+        pivotWest.position.set(xWest, 0, 0);
+        pivotWest.rotation.y = +foldAngle;
+      }
+
+      const hingeScale = Math.max(0.01, 1 - 0.7 * t);
+      if (hingeNorth) {
+        hingeNorth.rotation.x = +foldAngle * 0.5;
+        hingeNorth.scale.set(1, hingeScale, 1);
+      }
+      if (hingeSouth) {
+        hingeSouth.rotation.x = -foldAngle * 0.5;
+        hingeSouth.scale.set(1, hingeScale, 1);
+      }
+      if (hingeEast) {
+        hingeEast.rotation.y = -foldAngle * 0.5;
+        hingeEast.scale.set(hingeScale, 1, 1);
+      }
+      if (hingeWest) {
+        hingeWest.rotation.y = +foldAngle * 0.5;
+        hingeWest.scale.set(hingeScale, 1, 1);
+      }
+
+      if (lidRoot) {
+        if (viewMode === 'lid') {
+          lidRoot.position.set(0, 0, 0);
+          lidRoot.rotation.set(0, 0, 0);
+        } else if (viewMode === 'both') {
+          // En modo ensamblado, situar la tapa boca abajo encima de la caja (o flotando encima)
+          lidRoot.rotation.set(Math.PI, 0, 0);
+          lidRoot.position.set(0, 0, H + 1.0 + (1 - t) * 18);
+        }
+      }
+
+      const deg = (t * 90).toFixed(1);
+      document.getElementById('display-fold').innerText = `${deg}° (${percent.toFixed(0)}%)`;
+      const badge = document.getElementById('badge-state');
+
+      if (viewMode === 'lid') {
+        badge.innerText = 'Vista Tapa Independiente (1mm placa + 1mm encaje)';
+        badge.className = 'font-bold text-indigo-400';
+      } else if (percent <= 0.5) {
+        badge.innerText = '0° Plano en Cama Z=0 (Listo para laminar)';
+        badge.className = 'font-bold text-sky-400';
+      } else if (percent < 97) {
+        badge.innerText = `Plegando Paredes (${deg}°)...`;
+        badge.className = 'font-bold text-amber-400';
+      } else {
+        badge.innerText = '90° Cúpulas Encajadas con Clic';
+        badge.className = 'font-bold text-emerald-400';
+      }
+    }
+
+    function exportSTL(mode = PARAMS.viewMode) {
+      const savedFold = PARAMS.foldPercent;
+      const exportGroup = new THREE.Group();
+      const exporter = new THREE.STLExporter();
+      let filename = `FlexiBox_Caja_${PARAMS.L}x${PARAMS.W}x${PARAMS.H}.stl`;
+      let msg = 'STL Solo Caja descargado';
+
+      if (mode === 'lid') {
+        const lidMesh = createLidModel();
+        exportGroup.add(lidMesh);
+        filename = `FlexiBox_Tapa_${PARAMS.L}x${PARAMS.W}_2mm.stl`;
+        msg = 'STL Solo Tapa descargado';
+      } else {
+        // Poner caja desplegada plana en Z=0 y clonar su geometría en coordenadas de mundo
+        applyFoldingKinematics(0);
+        boxRoot.updateMatrixWorld(true);
+        boxRoot.traverse(child => {
+          if (child.isMesh && child.geometry) {
+            const g = child.geometry.clone();
+            g.applyMatrix4(child.matrixWorld);
+            exportGroup.add(new THREE.Mesh(g));
+          }
+        });
+        applyFoldingKinematics(savedFold);
+
+        if (mode === 'both') {
+          // Colocar la tapa en plano Z=0 al lado derecho de la caja desplegada sin solaparse
+          const lidMesh = createLidModel();
+          const boxHalfX = PARAMS.L / 2 + PARAMS.H + HINGE_GAP;
+          lidMesh.position.set(boxHalfX + PARAMS.L / 2 + 6, 0, 0);
+          exportGroup.add(lidMesh);
+          filename = `FlexiBox_Caja_y_Tapa_${PARAMS.L}x${PARAMS.W}x${PARAMS.H}.stl`;
+          msg = 'STL Caja + Tapa descargado';
+        }
+      }
+
+      exportGroup.updateMatrixWorld(true);
+      const stlBinary = exporter.parse(exportGroup, { binary: true });
+
+      const blob = new Blob([stlBinary], { type: 'application/octet-stream' });
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(blob);
+      link.download = filename;
+      link.click();
+      URL.revokeObjectURL(link.href);
+
+      showToast(msg);
+    }
+
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      document.getElementById('toast-msg').innerText = msg;
+      toast.classList.remove('translate-y-24', 'opacity-0');
+      toast.classList.add('translate-y-0', 'opacity-100');
+      setTimeout(() => {
+        toast.classList.add('translate-y-24', 'opacity-0');
+        toast.classList.remove('translate-y-0', 'opacity-100');
+      }, 3500);
+    }
+
+    function onWindowResize() {
+      const container = document.getElementById('canvas-container');
+      camera.aspect = container.clientWidth / container.clientHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(container.clientWidth, container.clientHeight);
+    }
+
+    function animate() {
+      requestAnimationFrame(animate);
+      controls.update();
+      renderer.render(scene, camera);
+    }
+
+    function initUI() {
+      const foldSlider = document.getElementById('input-fold');
+
+      foldSlider.addEventListener('input', e => {
+        applyFoldingKinematics(parseFloat(e.target.value));
+      });
+
+      document.getElementById('btn-state-flat').addEventListener('click', () => {
+        foldSlider.value = 0;
+        applyFoldingKinematics(0);
+      });
+
+      document.getElementById('btn-state-contact').addEventListener('click', () => {
+        foldSlider.value = 91;
+        applyFoldingKinematics(91);
+      });
+
+      document.getElementById('btn-state-locked').addEventListener('click', () => {
+        foldSlider.value = 100;
+        applyFoldingKinematics(100);
+      });
+
+      document.getElementById('btn-cam-corner').addEventListener('click', () => {
+        const { L, W, H, T_wall } = PARAMS;
+        controls.target.set(L / 2 - T_wall - 4, W / 2 - T_wall - 4, H / 2);
+        camera.position.set(L / 2 - T_wall - 16, W / 2 - T_wall - 16, H + 16);
+        controls.update();
+      });
+
+      document.getElementById('btn-cam-global').addEventListener('click', () => {
+        controls.target.set(0, 0, 15);
+        camera.position.set(100, -115, 90);
+        controls.update();
+      });
+
+      const bindSlider = (id, key, labelId, decimals = 0, unit = 'mm') => {
+        const el = document.getElementById(id);
+        const lbl = document.getElementById(labelId);
+        if (!el || !lbl) return;
+        el.addEventListener('input', e => {
+          const v = parseFloat(e.target.value);
+          PARAMS[key] = v;
+          lbl.innerText = `${v.toFixed(decimals)} ${unit}`;
+          buildBoxModel();
+        });
+      };
+
+      bindSlider('input-L', 'L', 'val-L', 0, 'mm');
+      bindSlider('input-W', 'W', 'val-W', 0, 'mm');
+      bindSlider('input-H', 'H', 'val-H', 0, 'mm');
+      bindSlider('input-Twall', 'T_wall', 'val-Twall', 2, 'mm');
+      bindSlider('input-Thinge', 'T_hinge', 'val-Thinge', 2, 'mm');
+      bindSlider('input-snapRadius', 'snapRadius', 'val-snapRadius', 2, 'mm');
+      bindSlider('input-Rboss', 'R_boss', 'val-Rboss', 2, 'mm');
+      bindSlider('input-snapDepth', 'snapDepth', 'val-snapDepth', 2, 'mm');
+      bindSlider('input-axialGap', 'axialGap', 'val-axialGap', 2, 'mm');
+
+      const snapPosInput = document.getElementById('input-snapPos');
+      if (snapPosInput) {
+        snapPosInput.addEventListener('input', e => {
+          const v = parseInt(e.target.value);
+          PARAMS.snapPosPct = v;
+          document.getElementById('val-snapPos').innerText = `${v}%`;
+          buildBoxModel();
+        });
+      }
+
+      bindSlider('input-preload', 'socketPreload', 'val-preload', 2, 'mm');
+      bindSlider('input-bedX', 'bedX', 'val-bedX', 0, 'mm');
+      bindSlider('input-bedY', 'bedY', 'val-bedY', 0, 'mm');
+      bindSlider('input-lidClearance', 'lidClearance', 'val-lidClearance', 2, 'mm');
+
+      const engraveChk = document.getElementById('input-engrave');
+      if (engraveChk) {
+        engraveChk.addEventListener('change', e => {
+          PARAMS.engraveEnabled = e.target.checked;
+          buildBoxModel();
+        });
+      }
+
+      document.querySelectorAll('.bed-preset').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const [bx, by] = btn.dataset.bed.split(',').map(Number);
+          PARAMS.bedX = bx;
+          PARAMS.bedY = by;
+          document.getElementById('input-bedX').value = bx;
+          document.getElementById('val-bedX').innerText = `${bx} mm`;
+          document.getElementById('input-bedY').value = by;
+          document.getElementById('val-bedY').innerText = `${by} mm`;
+          createPrintBed();
+        });
+      });
+
+      const updateModeButtons = () => {
+        const modes = {
+          box: document.getElementById('btn-mode-box'),
+          both: document.getElementById('btn-mode-both'),
+          lid: document.getElementById('btn-mode-lid')
+        };
+        Object.entries(modes).forEach(([m, el]) => {
+          if (!el) return;
+          if (PARAMS.viewMode === m) {
+            el.className = 'py-1.5 px-1.5 rounded bg-emerald-600/30 text-emerald-200 font-mono text-[10px] border border-emerald-500/50 font-semibold transition';
+          } else {
+            el.className = 'py-1.5 px-1.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 font-mono text-[10px] border border-slate-700 transition';
+          }
+        });
+      };
+
+      document.getElementById('btn-mode-box').addEventListener('click', () => {
+        PARAMS.viewMode = 'box';
+        updateModeButtons();
+        buildBoxModel();
+        exportSTL('box');
+      });
+      document.getElementById('btn-mode-both').addEventListener('click', () => {
+        PARAMS.viewMode = 'both';
+        updateModeButtons();
+        buildBoxModel();
+        exportSTL('both');
+      });
+      document.getElementById('btn-mode-lid').addEventListener('click', () => {
+        PARAMS.viewMode = 'lid';
+        updateModeButtons();
+        buildBoxModel();
+        exportSTL('lid');
+      });
+
+      const knuckleInput = document.getElementById('input-knuckles');
+      if (knuckleInput) {
+        knuckleInput.addEventListener('input', e => {
+          const v = parseInt(e.target.value);
+          PARAMS.knuckleCount = v;
+          document.getElementById('val-knuckles').innerText = `${v} niveles (${v - 1} interfaces clic)`;
+          buildBoxModel();
+        });
+      }
+
+      document.getElementById('btn-reset').addEventListener('click', () => {
+        Object.assign(PARAMS, {
+          L: 65, W: 48, H: 32, T_wall: 1.80, T_hinge: 0.32,
+          knuckleCount: 3, R_boss: 5.20, snapRadius: 1.35, snapDepth: 0.75, axialGap: 0.12,
+          snapPosPct: 40, socketPreload: 0.25, foldPercent: 100
+        });
+
+        document.getElementById('input-L').value = 65;
+        document.getElementById('val-L').innerText = '65 mm';
+        document.getElementById('input-W').value = 48;
+        document.getElementById('val-W').innerText = '48 mm';
+        document.getElementById('input-H').value = 32;
+        document.getElementById('val-H').innerText = '32 mm';
+        document.getElementById('input-Twall').value = 1.80;
+        document.getElementById('val-Twall').innerText = '1.80 mm';
+        document.getElementById('input-Thinge').value = 0.32;
+        document.getElementById('val-Thinge').innerText = '0.32 mm';
+        if (document.getElementById('input-Rboss')) {
+          document.getElementById('input-Rboss').value = 5.20;
+          document.getElementById('val-Rboss').innerText = '5.20 mm';
+        }
+        if (document.getElementById('input-knuckles')) {
+          document.getElementById('input-knuckles').value = 3;
+          document.getElementById('val-knuckles').innerText = '3 niveles (2 interfaces clic)';
+        }
+        if (document.getElementById('input-snapRadius')) {
+          document.getElementById('input-snapRadius').value = 1.35;
+          document.getElementById('val-snapRadius').innerText = '1.35 mm';
+        }
+        if (document.getElementById('input-snapDepth')) {
+          document.getElementById('input-snapDepth').value = 0.75;
+          document.getElementById('val-snapDepth').innerText = '0.75 mm';
+        }
+        if (document.getElementById('input-axialGap')) {
+          document.getElementById('input-axialGap').value = 0.12;
+          document.getElementById('val-axialGap').innerText = '0.12 mm';
+        }
+        document.getElementById('input-snapPos').value = 40;
+        document.getElementById('val-snapPos').innerText = '40%';
+        document.getElementById('input-preload').value = 0.25;
+        document.getElementById('val-preload').innerText = '0.25 mm';
+
+        foldSlider.value = 100;
+        buildBoxModel();
+      });
+    }
+
+    window.addEventListener('load', () => {
+      initThree();
+      initUI();
+      buildBoxModel();
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,1051 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Generador Paramétrico de Pinzas de Ropa 3D</title>
+  <script src="vendor/three.min.js"></script>
+  <script src="vendor/OrbitControls.js"></script>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card-bg: #1e293b;
+      --border: #334155;
+      --accent: #0ea5e9;
+      --text: #f8fafc;
+      --text-muted: #94a3b8;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      display: flex;
+      height: 100vh;
+      overflow: hidden;
+    }
+    #sidebar {
+      width: 360px;
+      min-width: 320px;
+      background: var(--card-bg);
+      border-right: 1px solid var(--border);
+      padding: 20px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      z-index: 10;
+    }
+    #viewport {
+      flex: 1;
+      position: relative;
+      height: 100%;
+    }
+    h1 { font-size: 1.15rem; font-weight: 700; color: #fff; display: flex; align-items: center; gap: 8px; }
+    .badge {
+      background: rgba(14, 165, 233, 0.2);
+      color: var(--accent);
+      font-size: 0.7rem;
+      padding: 2px 6px;
+      border-radius: 4px;
+      border: 1px solid rgba(14, 165, 233, 0.4);
+    }
+    .panel-section {
+      background: rgba(15, 23, 42, 0.6);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .panel-title {
+      font-size: 0.8rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--accent);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .control-group {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .control-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.8rem;
+      color: var(--text-muted);
+    }
+    .control-label span:last-child {
+      color: #38bdf8;
+      font-family: monospace;
+      font-weight: 600;
+    }
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+    .btn-group {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+    }
+    button {
+      background: #334155;
+      color: var(--text);
+      border: 1px solid transparent;
+      padding: 8px 10px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 0.8rem;
+      font-weight: 500;
+      transition: all 0.15s ease;
+    }
+    button:hover { background: #475569; }
+    button.active {
+      background: var(--accent);
+      color: #fff;
+      border-color: rgba(255, 255, 255, 0.3);
+    }
+    .btn-action {
+      background: #0284c7;
+      color: #fff;
+      padding: 10px;
+      font-weight: 600;
+      width: 100%;
+      border-radius: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+    .btn-action:hover { background: #0369a1; }
+    .cad-svg-container {
+      width: 100%;
+      background: #090e17;
+      border-radius: 6px;
+      border: 1px solid rgba(51, 65, 85, 0.7);
+      padding: 6px 4px;
+      box-shadow: inset 0 2px 4px rgba(0,0,0,0.5);
+    }
+    .cad-svg text {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", monospace;
+      font-weight: 600;
+      user-select: none;
+    }
+    .dim-line {
+      stroke-dasharray: 2 2;
+    }
+    .dim-callout {
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+    .dim-callout:hover text, .dim-callout.active text {
+      fill: #38bdf8 !important;
+      font-weight: 700;
+    }
+    .dim-callout:hover path, .dim-callout:hover line,
+    .dim-callout.active path, .dim-callout.active line {
+      stroke: #38bdf8 !important;
+      stroke-width: 1.8px !important;
+    }
+  </style>
+</head>
+<body>
+  <div id="sidebar">
+    <div>
+      <h1>Pinza Paramétrica <span class="badge">FDM Manifold</span></h1>
+      <p style="font-size: 0.75rem; color: var(--text-muted); margin-top: 4px;">
+        Alojamiento cilíndrico concéntrico para el muelle, ranura de retención dorsal en pared maciza y mordaza con cavidad para cuerda.
+      </p>
+    </div>
+
+    <!-- Modos de vista -->
+    <div class="panel-section">
+      <div class="panel-title">Visualización</div>
+      <div class="btn-group">
+        <button id="view-assembled" class="active" onclick="setViewMode('assembled')">Ensamblada</button>
+        <button id="view-exploded" onclick="setViewMode('exploded')">Explosionada</button>
+        <button id="view-bed" onclick="setViewMode('bed')">Cama 3D</button>
+      </div>
+    </div>
+
+    <!-- Muelle a Reutilizar -->
+    <div class="panel-section">
+      <div class="panel-title">
+        <span>1. Muelle a Reutilizar</span>
+        <span style="font-size: 0.65rem; color: #fbbf24; text-transform: none;">Medición con Calibre</span>
+      </div>
+
+      <div class="cad-svg-container">
+        <svg class="cad-svg" viewBox="0 0 310 130" width="100%" height="130">
+          <defs>
+            <marker id="arr-gold" viewBox="0 0 6 6" refX="3" refY="3" markerWidth="4" markerHeight="4" orient="auto-start-reverse">
+              <path d="M 0 1.5 L 4.5 3 L 0 4.5 z" fill="#fbbf24"/>
+            </marker>
+            <pattern id="grid-m" width="10" height="10" patternUnits="userSpaceOnUse">
+              <path d="M 10 0 L 0 0 0 10" fill="none" stroke="#1e293b" stroke-width="0.5"/>
+            </pattern>
+          </defs>
+          <rect width="100%" height="100%" fill="url(#grid-m)"/>
+
+          <line x1="88" y1="8" x2="88" y2="122" stroke="#1e293b" stroke-dasharray="3 3" stroke-width="0.8"/>
+
+          <!-- VISTA 1: Alzado Lateral Circular -->
+          <text x="44" y="14" fill="#94a3b8" font-size="6.5" text-anchor="middle" font-weight="500">VISTA LATERAL</text>
+          <line x1="44" y1="36" x2="44" y2="88" stroke="#334155" stroke-dasharray="2 2" stroke-width="0.6"/>
+          <line x1="18" y1="62" x2="70" y2="62" stroke="#334155" stroke-dasharray="2 2" stroke-width="0.6"/>
+          <circle cx="44" cy="62" r="22" fill="rgba(245, 158, 11, 0.15)" stroke="#fbbf24" stroke-width="2"/>
+          <circle cx="44" cy="62" r="14" fill="#090e17" stroke="#d97706" stroke-width="1.2"/>
+          <line x1="44" y1="40" x2="76" y2="24" stroke="#fbbf24" stroke-width="2.5" stroke-linecap="round"/>
+
+          <g class="dim-callout" data-target="param-coil-diam">
+            <line x1="14" y1="40" x2="14" y2="84" stroke="#fbbf24" stroke-width="1.2" marker-start="url(#arr-gold)" marker-end="url(#arr-gold)"/>
+            <line x1="14" y1="40" x2="44" y2="40" stroke="#fbbf24" stroke-width="0.6" class="dim-line"/>
+            <line x1="14" y1="84" x2="44" y2="84" stroke="#fbbf24" stroke-width="0.6" class="dim-line"/>
+            <rect x="2" y="94" width="46" height="12" rx="2" fill="#090e17"/>
+            <text x="25" y="103" fill="#fbbf24" font-size="8" font-weight="700" text-anchor="middle">Ø Bobina</text>
+          </g>
+
+          <!-- VISTA 2: Vista en Planta (Superior) -->
+          <text x="195" y="14" fill="#94a3b8" font-size="6.5" text-anchor="middle" font-weight="500">VISTA SUPERIOR (PLANTA)</text>
+          <rect x="104" y="32" width="6" height="60" rx="3" fill="#d97706" stroke="#fbbf24" stroke-width="1"/>
+          <rect x="110" y="32" width="6" height="60" rx="3" fill="#f59e0b" stroke="#fbbf24" stroke-width="1"/>
+          <rect x="116" y="32" width="6" height="60" rx="3" fill="#fbbf24" stroke="#fef08a" stroke-width="1"/>
+
+          <line x1="122" y1="36" x2="265" y2="36" stroke="#fbbf24" stroke-width="3" stroke-linecap="round"/>
+          <line x1="265" y1="36" x2="265" y2="50" stroke="#fbbf24" stroke-width="3" stroke-linecap="round"/>
+          <line x1="106" y1="88" x2="265" y2="88" stroke="#fbbf24" stroke-width="3" stroke-linecap="round"/>
+          <line x1="265" y1="88" x2="265" y2="74" stroke="#fbbf24" stroke-width="3" stroke-linecap="round"/>
+
+          <g class="dim-callout" data-target="param-inner-clear">
+            <line x1="165" y1="38" x2="165" y2="86" stroke="#fbbf24" stroke-width="1.2" marker-start="url(#arr-gold)" marker-end="url(#arr-gold)"/>
+            <line x1="122" y1="37" x2="170" y2="37" stroke="#fbbf24" stroke-width="0.6" class="dim-line"/>
+            <line x1="106" y1="87" x2="170" y2="87" stroke="#fbbf24" stroke-width="0.6" class="dim-line"/>
+            <rect x="135" y="56" width="60" height="12" rx="2" fill="#090e17"/>
+            <text x="165" y="65" fill="#fbbf24" font-size="8" font-weight="700" text-anchor="middle">Luz Interior (Z)</text>
+          </g>
+
+          <g class="dim-callout" data-target="param-leg-len">
+            <line x1="104" y1="106" x2="265" y2="106" stroke="#fbbf24" stroke-width="1.2" marker-start="url(#arr-gold)" marker-end="url(#arr-gold)"/>
+            <line x1="104" y1="42" x2="104" y2="110" stroke="#fbbf24" stroke-width="0.6" class="dim-line"/>
+            <line x1="265" y1="42" x2="265" y2="110" stroke="#fbbf24" stroke-width="0.6" class="dim-line"/>
+            <rect x="145" y="112" width="90" height="12" rx="2" fill="#090e17"/>
+            <text x="190" y="121" fill="#fbbf24" font-size="8" font-weight="700" text-anchor="middle">Longitud Total Muelle</text>
+          </g>
+        </svg>
+      </div>
+
+      <div class="control-group">
+        <div class="control-label">
+          <span>Ø Bobina Central</span>
+          <span id="coil-diam-val">7.5 mm</span>
+        </div>
+        <input type="range" id="param-coil-diam" min="5.0" max="14.0" step="0.1" value="7.5">
+      </div>
+      <div class="control-group">
+        <div class="control-label">
+          <span>Diámetro del alambre</span>
+          <span id="wire-thick-val">1.20 mm</span>
+        </div>
+        <input type="range" id="param-wire-thick" min="0.8" max="2.5" step="0.05" value="1.20">
+      </div>
+      <div class="control-group">
+        <div class="control-label">
+          <span>Longitud extremo bobina a pata</span>
+          <span id="leg-len-val">23.5 mm</span>
+        </div>
+        <input type="range" id="param-leg-len" min="10.0" max="40.0" step="0.1" value="23.5">
+      </div>
+      <div class="control-group">
+        <div class="control-label">
+          <span>Luz interior entre patas (Z)</span>
+          <span id="inner-clear-val">10.5 mm</span>
+        </div>
+        <input type="range" id="param-inner-clear" min="3.0" max="16.0" step="0.1" value="10.5">
+      </div>
+      <div class="control-group">
+        <div class="control-label">
+          <span>Ángulo codo pata</span>
+          <span id="bend-angle-val">85°</span>
+        </div>
+        <input type="range" id="param-bend-angle" min="75" max="95" step="1" value="85">
+      </div>
+    </div>
+
+    <!-- Descarga rápida tras calibrar el muelle -->
+    <button class="btn-action" onclick="exportSTL()">
+      <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"></path>
+      </svg>
+      Descargar STL (Par para Cama)
+    </button>
+
+    <!-- Cuerpo de la Pinza -->
+    <div class="panel-section">
+      <div class="panel-title">
+        <span>2. Cuerpo de la Pinza</span>
+        <span style="font-size: 0.65rem; color: #38bdf8; text-transform: none;">Geometría 3D</span>
+      </div>
+
+      <div class="cad-svg-container">
+        <svg class="cad-svg" viewBox="0 0 310 135" width="100%" height="135">
+          <defs>
+            <marker id="arr-blue" viewBox="0 0 6 6" refX="3" refY="3" markerWidth="4" markerHeight="4" orient="auto-start-reverse">
+              <path d="M 0 1.5 L 4.5 3 L 0 4.5 z" fill="#38bdf8"/>
+            </marker>
+            <marker id="arr-red" viewBox="0 0 6 6" refX="3" refY="3" markerWidth="4" markerHeight="4" orient="auto-start-reverse">
+              <path d="M 0 1.5 L 4.5 3 L 0 4.5 z" fill="#f43f5e"/>
+            </marker>
+            <pattern id="grid-p" width="10" height="10" patternUnits="userSpaceOnUse">
+              <path d="M 10 0 L 0 0 0 10" fill="none" stroke="#1e293b" stroke-width="0.5"/>
+            </pattern>
+          </defs>
+          <rect width="100%" height="100%" fill="url(#grid-p)"/>
+
+          <line x1="8" y1="68" x2="302" y2="68" stroke="#334155" stroke-dasharray="4 2" stroke-width="0.9"/>
+
+          <path d="
+            M 148,68
+            A 13,13 0 0,0 126,68
+            L 122,67
+            L 24,37
+            C 16,34 16,22 24,20
+            L 34,20
+            L 44,24 L 56,24
+            L 56,28 L 68,28
+            L 68,32 L 80,32
+            L 80,36 L 92,36
+            L 112,48
+            L 174,48
+            L 174,54 L 182,54 L 182,48
+            L 282,48
+            L 292,58 L 292,68
+            L 282,68
+            L 276,64 L 270,68
+            L 264,64 L 258,68
+            L 252,64 L 246,68
+            L 240,64 L 234,68
+            L 228,64 L 222,68
+            L 204,68
+            A 6.5,6.5 0 0,0 191,68
+            L 161,68
+            A 13,13 0 0,0 148,68
+            Z
+          " fill="rgba(56, 189, 248, 0.16)" stroke="#38bdf8" stroke-width="1.3"/>
+
+          <path d="
+            M 148,68
+            A 13,13 0 0,1 126,68
+            L 122,69
+            L 24,99
+            C 16,102 16,114 24,116
+            L 34,116
+            L 44,112 L 56,112
+            L 56,108 L 68,108
+            L 68,104 L 80,104
+            L 80,100 L 92,100
+            L 112,88
+            L 174,88
+            L 174,82 L 182,82 L 182,88
+            L 282,88
+            L 292,78 L 292,68
+            L 282,68
+            L 276,72 L 270,68
+            L 264,72 L 258,68
+            L 252,72 L 246,68
+            L 240,72 L 234,68
+            L 228,72 L 222,68
+            L 204,68
+            A 6.5,6.5 0 0,1 191,68
+            L 161,68
+            A 13,13 0 0,1 148,68
+            Z
+          " fill="rgba(2, 132, 199, 0.22)" stroke="#0284c7" stroke-width="1.2"/>
+
+          <g class="dim-callout" data-target="param-pin-len">
+            <line x1="18" y1="10" x2="292" y2="10" stroke="#38bdf8" stroke-width="1" marker-start="url(#arr-blue)" marker-end="url(#arr-blue)"/>
+            <line x1="18" y1="7" x2="18" y2="22" stroke="#38bdf8" stroke-width="0.6" class="dim-line"/>
+            <line x1="292" y1="7" x2="292" y2="52" stroke="#38bdf8" stroke-width="0.6" class="dim-line"/>
+            <rect x="120" y="5" width="66" height="11" rx="2" fill="#090e17"/>
+            <text x="153" y="13.5" fill="#38bdf8" font-size="7.5" text-anchor="middle">Longitud Total</text>
+          </g>
+
+          <g class="dim-callout" data-target="param-lever-relief">
+            <line x1="126" y1="68" x2="40" y2="68" stroke="#f43f5e" stroke-width="1" stroke-dasharray="3 2"/>
+            <line x1="122" y1="67" x2="30" y2="39" stroke="#f43f5e" stroke-width="1" stroke-dasharray="2 2"/>
+            <path d="M 76,68 A 50,50 0 0,0 80,54" fill="none" stroke="#f43f5e" stroke-width="1.4" marker-end="url(#arr-red)"/>
+            <rect x="52" y="72" width="46" height="12" rx="2" fill="#090e17"/>
+            <text x="75" y="81" fill="#f43f5e" font-size="8" font-weight="700" text-anchor="middle">Ángulo α</text>
+          </g>
+
+          <g class="dim-callout" data-target="param-rope-radius">
+            <line x1="197.5" y1="68" x2="202" y2="60" stroke="#38bdf8" stroke-width="1" marker-end="url(#arr-blue)"/>
+            <text x="197.5" y="85" fill="#38bdf8" font-size="7" text-anchor="middle">Cuerda</text>
+          </g>
+
+          <g class="dim-callout" data-target="param-jaw-teeth-h">
+            <line x1="252" y1="80" x2="252" y2="70" stroke="#38bdf8" stroke-width="0.9" marker-end="url(#arr-blue)"/>
+            <text x="252" y="91" fill="#38bdf8" font-size="7" text-anchor="middle">Estrías (h)</text>
+          </g>
+
+          <g class="dim-callout" data-target="param-slot-width">
+            <line x1="174" y1="42" x2="182" y2="42" stroke="#38bdf8" stroke-width="0.8" marker-start="url(#arr-blue)" marker-end="url(#arr-blue)"/>
+            <text x="178" y="38" fill="#38bdf8" font-size="7" text-anchor="middle">Ranura</text>
+          </g>
+        </svg>
+      </div>
+
+      <div class="control-group">
+        <div class="control-label">
+          <span>Longitud Total (X)</span>
+          <span id="pin-len-val">68 mm</span>
+        </div>
+        <input type="range" id="param-pin-len" min="45" max="100" step="1" value="68">
+      </div>
+      <div class="control-group">
+        <div class="control-label">
+          <span>Radio Hueco Cuerda (Proximal)</span>
+          <span id="rope-radius-val">2.2 mm</span>
+        </div>
+        <input type="range" id="param-rope-radius" min="1.4" max="3.5" step="0.1" value="2.2">
+      </div>
+      <div class="control-group">
+        <div class="control-label">
+          <span>Ancho pinza / Extrusión (Z)</span>
+          <span id="pin-width-val">10.5 mm</span>
+        </div>
+        <input type="range" id="param-pin-width" min="3.0" max="10.5" step="0.1" value="10.5">
+      </div>
+      <div class="control-group">
+        <div class="control-label">
+          <span>Ancho de la ranura</span>
+          <span id="slot-width-val">2.8 mm</span>
+        </div>
+        <input type="range" id="param-slot-width" min="1.8" max="4.5" step="0.1" value="2.8">
+      </div>
+      <div class="control-group">
+        <div class="control-label">
+          <span>Profundidad Estrías Mordaza (Hacia dentro)</span>
+          <span id="jaw-teeth-h-val">0.90 mm</span>
+        </div>
+        <input type="range" id="param-jaw-teeth-h" min="0.0" max="1.6" step="0.05" value="0.90">
+      </div>
+      <div class="control-group">
+        <div class="control-label">
+          <span>Número de Estrías</span>
+          <span id="jaw-teeth-n-val">5</span>
+        </div>
+        <input type="range" id="param-jaw-teeth-n" min="2" max="8" step="1" value="5">
+      </div>
+      <div class="control-group">
+        <div class="control-label">
+          <span>Ángulo Hueco Palanca (Apertura)</span>
+          <span id="lever-angle-val">7.5 mm</span>
+        </div>
+        <input type="range" id="param-lever-relief" min="2.0" max="16.0" step="0.5" value="7.5">
+      </div>
+      <div class="control-group">
+        <div class="control-label">
+          <span>Ángulo Inclinación Muelle (Hélice)</span>
+          <span id="cradle-tilt-val">2.5°</span>
+        </div>
+        <input type="range" id="param-cradle-tilt" min="-6.0" max="6.0" step="0.5" value="2.5">
+      </div>
+      <div class="control-group">
+        <div class="control-label">
+          <span>Holgura FDM (Clearance)</span>
+          <span id="clearance-val">0.30 mm</span>
+        </div>
+        <input type="range" id="param-clearance" min="0.15" max="0.60" step="0.05" value="0.30">
+      </div>
+    </div>
+  </div>
+
+  <div id="viewport"></div>
+
+  <script>
+    let scene, camera, renderer, controls;
+    let upperPin, lowerPin, springGroup;
+    let viewMode = 'assembled';
+
+    const params = {
+      coilDiam: 7.5,
+      wireThick: 1.20,
+      legLen: 23.5,
+      innerClearanceZ: 10.5,
+      bendAngle: 85,
+      pinLen: 68,
+      ropeRadius: 2.2,
+      pinWidth: 10.5,
+      slotWidth: 2.8,
+      jawTeethH: 0.90,
+      jawTeethCount: 5,
+      leverRelief: 7.5,
+      pivotRelief: 1.2,
+      cradleTilt: 2.5,
+      clearance: 0.30
+    };
+
+    function getWireSeatX() {
+      // params.legLen es la cota total medida desde la tangente exterior de la bobina hasta el extremo de la pata
+      const coilRadius = params.coilDiam / 2;
+      const bendCompensation = (params.wireThick * 0.5) + 0.5;
+      return params.legLen - coilRadius - bendCompensation;
+    }
+
+    function init() {
+      const container = document.getElementById('viewport');
+      scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x0f172a);
+
+      camera = new THREE.PerspectiveCamera(45, container.clientWidth / container.clientHeight, 0.1, 1000);
+      camera.position.set(0, 45, 120);
+
+      renderer = new THREE.WebGLRenderer({ antialias: true });
+      renderer.setSize(container.clientWidth, container.clientHeight);
+      renderer.setPixelRatio(window.devicePixelRatio);
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      container.appendChild(renderer.domElement);
+
+      controls = new THREE.OrbitControls(camera, renderer.domElement);
+      controls.enableDamping = true;
+      controls.dampingFactor = 0.05;
+
+      const hemiLight = new THREE.HemisphereLight(0xffffff, 0x334155, 0.85);
+      scene.add(hemiLight);
+
+      const dirLight = new THREE.DirectionalLight(0xffffff, 0.75);
+      dirLight.position.set(50, 80, 50);
+      dirLight.castShadow = true;
+      dirLight.shadow.mapSize.width = 2048;
+      dirLight.shadow.mapSize.height = 2048;
+      dirLight.shadow.bias = -0.0005;
+      dirLight.shadow.normalBias = 0.05;
+      scene.add(dirLight);
+
+      const dirLight2 = new THREE.DirectionalLight(0x38bdf8, 0.45);
+      dirLight2.position.set(-50, -30, -50);
+      scene.add(dirLight2);
+
+      const grid = new THREE.GridHelper(160, 32, 0x38bdf8, 0x1e293b);
+      grid.position.y = -18;
+      grid.receiveShadow = true;
+      scene.add(grid);
+
+      bindEvents();
+      rebuildAll();
+      animate();
+    }
+
+    function createClothespinShape() {
+      const shape = new THREE.Shape();
+      const R_coil = (params.coilDiam / 2) + params.clearance;
+      const wire = params.wireThick + params.clearance;
+      const totalLen = params.pinLen;
+      
+      const xTail = -totalLen * 0.44;
+      const xTip = totalLen * 0.52;
+      
+      const seatX = Math.min(xTip - 5.5, Math.max(R_coil + 4.5, getWireSeatX()));
+      const ropeR = params.ropeRadius;
+      const ropeCenterX = (R_coil + seatX) * 0.5;
+
+      const bodyH = 6.2;
+      const slotW = params.slotWidth;
+      const slotD = Math.max(1.8, wire * 1.5);
+
+      const points = [];
+
+      const xJawStart = ropeCenterX + ropeR + 1.2;
+      const numTeeth = params.jawTeethCount;
+      const toothDepth = params.jawTeethH;
+      const jawLength = (xTip - 1.2) - xJawStart;
+
+      points.push({ x: xTip, y: 0 });
+      points.push({ x: xTip - 1.2, y: 0 });
+
+      if (numTeeth > 0 && toothDepth > 0.05 && jawLength > 4.0) {
+        const pitch = jawLength / numTeeth;
+        for (let i = 0; i < numTeeth; i++) {
+          const xCrest1 = (xTip - 1.2) - (i * pitch);
+          const xValley = xCrest1 - (pitch * 0.5);
+          const xCrest2 = xCrest1 - pitch;
+
+          points.push({ x: xValley, y: toothDepth });
+          points.push({ x: xCrest2, y: 0 });
+        }
+      } else {
+        points.push({ x: xJawStart, y: 0 });
+      }
+
+      for (let i = 0; i <= 16; i++) {
+        const theta = (i / 16) * Math.PI;
+        const rx = ropeCenterX + ropeR * Math.cos(theta);
+        const ry = ropeR * Math.sin(theta);
+        points.push({ x: rx, y: ry });
+      }
+
+      points.push({ x: ropeCenterX - ropeR, y: 0 });
+      points.push({ x: R_coil + 0.8, y: 0 });
+
+      for (let i = 0; i <= 24; i++) {
+        const theta = (i / 24) * Math.PI;
+        const cx = R_coil * Math.cos(theta);
+        const cy = R_coil * Math.sin(theta);
+        points.push({ x: cx, y: cy });
+      }
+
+      const fulcrumBridge = 1.8;
+      const fulcrumX = -R_coil - fulcrumBridge;
+      const leverH = params.leverRelief;
+      const tailDorsalY = leverH + 4.2;
+
+      points.push({ x: -R_coil - 0.2, y: 0.1 });
+      points.push({ x: fulcrumX, y: 0.2 });
+      points.push({ x: xTail + 1.0, y: leverH });
+
+      const tailR = (tailDorsalY - leverH) / 2;
+      const tailCenterY = leverH + tailR;
+      const arcSegments = 8;
+      for (let i = 0; i <= arcSegments; i++) {
+        const theta = -Math.PI / 2 - (i / arcSegments) * Math.PI;
+        const ax = (xTail + 1.0) + tailR * Math.cos(theta);
+        const ay = tailCenterY + tailR * Math.sin(theta);
+        points.push({ x: ax, y: ay });
+      }
+
+      const gripSpan = fulcrumX - xTail - 8.0;
+      const numSteps = 4;
+      const stepLen = gripSpan / numSteps;
+      const totalDrop = tailDorsalY - bodyH;
+      const stepH = totalDrop / numSteps;
+
+      for (let i = 0; i < numSteps; i++) {
+        const xStart = xTail + 3.0 + (i * stepLen);
+        const xEnd = xStart + stepLen;
+        const currentY = tailDorsalY - (i * stepH);
+        const nextY = tailDorsalY - ((i + 1) * stepH);
+
+        points.push({ x: xStart, y: currentY });
+        points.push({ x: xEnd, y: currentY });
+        
+        if (i < numSteps - 1) {
+          points.push({ x: xEnd, y: nextY });
+        }
+      }
+
+      points.push({ x: fulcrumX - 1.5, y: bodyH });
+      points.push({ x: -R_coil, y: bodyH });
+      points.push({ x: R_coil + 2.0, y: bodyH });
+
+      points.push({ x: seatX - slotW / 2 - 0.8, y: bodyH });
+      points.push({ x: seatX - slotW / 2, y: bodyH });
+      points.push({ x: seatX - slotW / 2, y: bodyH - slotD });
+      points.push({ x: seatX + slotW / 2, y: bodyH - slotD });
+      points.push({ x: seatX + slotW / 2, y: bodyH });
+      points.push({ x: seatX + slotW / 2 + 0.8, y: bodyH });
+      points.push({ x: xTip - 3.0, y: bodyH });
+
+      points.push({ x: xTip, y: 2.0 });
+
+      // Filtrar vértices consecutivos duplicados para garantizar malla 100% Manifold sin bordes abiertos
+      const cleanPoints = [];
+      for (let i = 0; i < points.length; i++) {
+        const prev = cleanPoints[cleanPoints.length - 1];
+        if (!prev || Math.hypot(points[i].x - prev.x, points[i].y - prev.y) > 0.001) {
+          cleanPoints.push(points[i]);
+        }
+      }
+      if (cleanPoints.length > 1) {
+        const first = cleanPoints[0];
+        const last = cleanPoints[cleanPoints.length - 1];
+        if (Math.hypot(first.x - last.x, first.y - last.y) <= 0.001) {
+          cleanPoints.pop();
+        }
+      }
+
+      shape.moveTo(cleanPoints[0].x, cleanPoints[0].y);
+      for (let i = 1; i < cleanPoints.length; i++) {
+        shape.lineTo(cleanPoints[i].x, cleanPoints[i].y);
+      }
+      shape.closePath();
+
+      return shape;
+    }
+
+    function buildGeometry() {
+      const shape = createClothespinShape();
+      const extrudeSettings = {
+        steps: 4,
+        depth: params.pinWidth,
+        bevelEnabled: false
+      };
+      const geom = new THREE.ExtrudeGeometry(shape, extrudeSettings);
+
+      const pos = geom.getAttribute('position');
+      const R_coil = (params.coilDiam / 2) + params.clearance;
+      const midZ = params.pinWidth / 2;
+
+      if (Math.abs(params.cradleTilt) > 0.01) {
+        const tiltTan = Math.tan((params.cradleTilt * Math.PI) / 180);
+        for (let i = 0; i < pos.count; i++) {
+          const vx = pos.getX(i);
+          const vy = pos.getY(i);
+          const vz = pos.getZ(i);
+
+          const distCoil = Math.sqrt(vx * vx + vy * vy);
+          if (distCoil <= R_coil + 0.15 && vy >= 0.15 && vx > -R_coil + 0.1 && vx < R_coil - 0.1) {
+            const zRel = vz - midZ;
+            const shiftX = zRel * tiltTan;
+            pos.setX(i, vx + shiftX);
+          }
+        }
+      }
+
+      pos.needsUpdate = true;
+      geom.computeVertexNormals();
+      return geom;
+    }
+
+    function buildSpring(openAngle) {
+      const group = new THREE.Group();
+      const coilR = (params.coilDiam / 2) - (params.wireThick / 2);
+      const wireR = params.wireThick / 2;
+      const turns = 3.5;
+      const innerZ = params.innerClearanceZ;
+
+      const pts = [];
+      const steps = 90;
+      for (let i = 0; i <= steps; i++) {
+        const t = i / steps;
+        const theta = t * turns * Math.PI * 2;
+        const x = Math.cos(theta) * coilR;
+        const y = Math.sin(theta) * coilR;
+        const z = (t - 0.5) * innerZ;
+        pts.push(new THREE.Vector3(x, y, z));
+      }
+      const coilCurve = new THREE.CatmullRomCurve3(pts);
+      const coilGeom = new THREE.TubeGeometry(coilCurve, 64, wireR, 10, false);
+      const springMat = new THREE.MeshStandardMaterial({
+        color: 0xeab308,
+        metalness: 0.9,
+        roughness: 0.2
+      });
+      const coilMesh = new THREE.Mesh(coilGeom, springMat);
+      
+      const tiltRad = (params.cradleTilt * Math.PI) / 180;
+      coilMesh.rotation.y = tiltRad;
+      group.add(coilMesh);
+
+      const seatX = getWireSeatX();
+      const wireSideZ = (innerZ / 2) + wireR;
+      const bodyH = 6.2;
+      const slotD = Math.max(1.8, (params.wireThick + params.clearance) * 1.5);
+
+      const buildArm = (isUpper) => {
+        const sign = isUpper ? 1 : -1;
+        const armAng = sign * (openAngle * 0.5);
+        const curve = new THREE.CurvePath();
+
+        const p0 = new THREE.Vector3(0, -sign * coilR, sign * (innerZ / 2));
+        const lomoY = sign * (bodyH - (slotD * 0.5) + (armAng * 6.0));
+        const p1 = new THREE.Vector3(seatX, lomoY, sign * wireSideZ);
+        
+        const bendRad = (params.bendAngle * Math.PI) / 180;
+        const transverseLen = wireSideZ;
+        const deltaX = transverseLen * Math.cos(bendRad);
+        const p2 = new THREE.Vector3(seatX + deltaX, lomoY, 0);
+
+        curve.add(new THREE.LineCurve3(p0, p1));
+        curve.add(new THREE.LineCurve3(p1, p2));
+
+        const armGeom = new THREE.TubeGeometry(curve, 28, wireR, 10, false);
+        return new THREE.Mesh(armGeom, springMat);
+      };
+
+      group.add(buildArm(true));
+      group.add(buildArm(false));
+
+      return group;
+    }
+
+    function rebuildAll() {
+      if (upperPin) scene.remove(upperPin);
+      if (lowerPin) scene.remove(lowerPin);
+      if (springGroup) scene.remove(springGroup);
+
+      const pinGeom = buildGeometry();
+
+      const pinMat1 = new THREE.MeshStandardMaterial({
+        color: 0x38bdf8,
+        roughness: 0.35,
+        metalness: 0.1
+      });
+      const pinMat2 = new THREE.MeshStandardMaterial({
+        color: 0x0284c7,
+        roughness: 0.35,
+        metalness: 0.1
+      });
+
+      upperPin = new THREE.Mesh(pinGeom, pinMat1);
+      lowerPin = new THREE.Mesh(pinGeom.clone(), pinMat2);
+
+      upperPin.castShadow = true;
+      upperPin.receiveShadow = false;
+      lowerPin.castShadow = true;
+      lowerPin.receiveShadow = false;
+
+      scene.add(upperPin);
+      scene.add(lowerPin);
+
+      springGroup = buildSpring(0);
+      scene.add(springGroup);
+
+      updatePositions();
+    }
+
+    function updatePositions() {
+      if (viewMode === 'assembled') {
+        springGroup.visible = true;
+
+        upperPin.rotation.set(0, 0, 0);
+        upperPin.position.set(0, 0, -params.pinWidth / 2);
+
+        lowerPin.rotation.set(Math.PI, 0, 0);
+        lowerPin.position.set(0, 0, params.pinWidth / 2);
+
+        scene.remove(springGroup);
+        springGroup = buildSpring(0);
+        springGroup.position.set(0, 0, 0);
+        scene.add(springGroup);
+
+      } else if (viewMode === 'exploded') {
+        springGroup.visible = true;
+        const explodeY = 16.0;
+
+        upperPin.rotation.set(0, 0, 0);
+        upperPin.position.set(0, explodeY, -params.pinWidth / 2);
+
+        lowerPin.rotation.set(Math.PI, 0, 0);
+        lowerPin.position.set(0, -explodeY, params.pinWidth / 2);
+
+        scene.remove(springGroup);
+        springGroup = buildSpring(0);
+        springGroup.position.set(0, 0, 0);
+        scene.add(springGroup);
+
+      } else if (viewMode === 'bed') {
+        springGroup.visible = false;
+
+        // Disposición en la cama enfrentadas como en el montaje, pero separadas 5 mm entre sus caras internas
+        upperPin.rotation.set(-Math.PI / 2, 0, 0);
+        upperPin.position.set(0, 0, -2.5);
+
+        lowerPin.rotation.set(Math.PI / 2, 0, 0);
+        lowerPin.position.set(0, params.pinWidth, 2.5);
+      }
+    }
+
+    function setViewMode(mode) {
+      viewMode = mode;
+      document.querySelectorAll('.btn-group button').forEach(b => b.classList.remove('active'));
+      const activeBtn = document.getElementById(
+        mode === 'assembled' ? 'view-assembled' :
+        mode === 'exploded' ? 'view-exploded' : 'view-bed'
+      );
+      if (activeBtn) activeBtn.classList.add('active');
+      updatePositions();
+    }
+
+    function bindEvents() {
+      const bindRange = (id, labelId, unit, prop, isFloat = true, onChange = rebuildAll) => {
+        const input = document.getElementById(id);
+        const label = document.getElementById(labelId);
+        if (!input || !label) return;
+        input.addEventListener('input', (e) => {
+          const val = isFloat ? parseFloat(e.target.value) : parseInt(e.target.value, 10);
+          params[prop] = val;
+          label.innerText = `${val.toFixed(isFloat ? (unit === ' mm' && prop.includes('wire') ? 2 : 1) : 0)}${unit}`;
+          onChange();
+        });
+      };
+
+      bindRange('param-coil-diam', 'coil-diam-val', ' mm', 'coilDiam', true);
+      bindRange('param-wire-thick', 'wire-thick-val', ' mm', 'wireThick', true);
+      bindRange('param-leg-len', 'leg-len-val', ' mm', 'legLen', true);
+      bindRange('param-inner-clear', 'inner-clear-val', ' mm', 'innerClearanceZ', true, () => {
+        // Al modificar la luz del muelle, el ancho de la pinza se iguala directamente y limita su máximo
+        params.pinWidth = params.innerClearanceZ;
+        const wInput = document.getElementById('param-pin-width');
+        const wLabel = document.getElementById('pin-width-val');
+        if (wInput) {
+          wInput.max = params.innerClearanceZ;
+          wInput.value = params.innerClearanceZ;
+        }
+        if (wLabel) {
+          wLabel.innerText = `${params.pinWidth.toFixed(1)} mm`;
+        }
+        rebuildAll();
+      });
+      bindRange('param-bend-angle', 'bend-angle-val', '°', 'bendAngle', false);
+      bindRange('param-pin-len', 'pin-len-val', ' mm', 'pinLen', false);
+      bindRange('param-rope-radius', 'rope-radius-val', ' mm', 'ropeRadius', true);
+      bindRange('param-pin-width', 'pin-width-val', ' mm', 'pinWidth', true);
+      bindRange('param-slot-width', 'slot-width-val', ' mm', 'slotWidth', true);
+      bindRange('param-jaw-teeth-h', 'jaw-teeth-h-val', ' mm', 'jawTeethH', true);
+      bindRange('param-jaw-teeth-n', 'jaw-teeth-n-val', '', 'jawTeethCount', false);
+      bindRange('param-lever-relief', 'lever-angle-val', ' mm', 'leverRelief', true);
+      bindRange('param-cradle-tilt', 'cradle-tilt-val', '°', 'cradleTilt', true);
+      bindRange('param-clearance', 'clearance-val', ' mm', 'clearance', true);
+
+      const setupLegendInteraction = () => {
+        const triggers = document.querySelectorAll('.dim-callout, .legend-item');
+        triggers.forEach(elem => {
+          const targetId = elem.getAttribute('data-target');
+          if (!targetId) return;
+
+          elem.addEventListener('mouseenter', () => {
+            const input = document.getElementById(targetId);
+            if (input) {
+              input.closest('.control-group')?.style.setProperty('outline', '2px solid var(--accent)');
+              input.closest('.control-group')?.style.setProperty('border-radius', '4px');
+              input.closest('.control-group')?.style.setProperty('padding', '2px 4px');
+            }
+            document.querySelectorAll(`[data-target="${targetId}"]`).forEach(el => el.classList.add('active'));
+          });
+
+          elem.addEventListener('mouseleave', () => {
+            const input = document.getElementById(targetId);
+            if (input) {
+              input.closest('.control-group')?.style.removeProperty('outline');
+              input.closest('.control-group')?.style.removeProperty('border-radius');
+              input.closest('.control-group')?.style.removeProperty('padding');
+            }
+            document.querySelectorAll(`[data-target="${targetId}"]`).forEach(el => el.classList.remove('active'));
+          });
+
+          elem.addEventListener('click', () => {
+            const input = document.getElementById(targetId);
+            if (input) {
+              input.scrollIntoView({ behavior: 'smooth', block: 'center' });
+              input.focus();
+            }
+          });
+        });
+
+        document.querySelectorAll('.control-group input[type="range"]').forEach(input => {
+          const id = input.id;
+          input.addEventListener('focus', () => {
+            document.querySelectorAll(`[data-target="${id}"]`).forEach(el => el.classList.add('active'));
+          });
+          input.addEventListener('blur', () => {
+            document.querySelectorAll(`[data-target="${id}"]`).forEach(el => el.classList.remove('active'));
+          });
+        });
+      };
+
+      setupLegendInteraction();
+      window.addEventListener('resize', onWindowResize);
+    }
+
+    function onWindowResize() {
+      const container = document.getElementById('viewport');
+      camera.aspect = container.clientWidth / container.clientHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(container.clientWidth, container.clientHeight);
+    }
+
+    function animate() {
+      requestAnimationFrame(animate);
+      controls.update();
+      renderer.render(scene, camera);
+    }
+
+    function exportSTL() {
+      const pinGeom = buildGeometry();
+
+      const pos1 = pinGeom.getAttribute('position');
+      const triCount = (pos1.count / 3) * 2;
+
+      const bufferSize = 84 + (50 * triCount);
+      const buffer = new ArrayBuffer(bufferSize);
+      const view = new DataView(buffer);
+
+      const header = 'Binary STL - Clothespin Symmetrical Twin Pair (Bambu Ready)';
+      for (let i = 0; i < 80; i++) {
+        view.setUint8(i, i < header.length ? header.charCodeAt(i) : 32);
+      }
+      view.setUint32(80, triCount, true);
+
+      let offset = 84;
+      const writeGeomTumbled = (pos, offsetY, mirrorY = false) => {
+        const count = pos.count / 3;
+        for (let i = 0; i < count; i++) {
+          const i0 = i * 3;
+          const i1 = i * 3 + 1;
+          const i2 = i * 3 + 2;
+
+          let v0, v1, v2;
+          if (!mirrorY) {
+            // Mitad superior (extrusión Z -> Z de cama)
+            v0 = new THREE.Vector3(pos.getX(i0), pos.getY(i0) + offsetY, pos.getZ(i0));
+            v1 = new THREE.Vector3(pos.getX(i1), pos.getY(i1) + offsetY, pos.getZ(i1));
+            v2 = new THREE.Vector3(pos.getX(i2), pos.getY(i2) + offsetY, pos.getZ(i2));
+          } else {
+            // Mitad inferior volteada frente a frente manteniendo el mismo lado apoyado en Z=0
+            // Se invierte el orden de vértices (v0, v2, v1) para conservar las normales hacia afuera
+            v0 = new THREE.Vector3(pos.getX(i0), -pos.getY(i0) + offsetY, pos.getZ(i0));
+            v1 = new THREE.Vector3(pos.getX(i2), -pos.getY(i2) + offsetY, pos.getZ(i2));
+            v2 = new THREE.Vector3(pos.getX(i1), -pos.getY(i1) + offsetY, pos.getZ(i1));
+          }
+
+          const cb = new THREE.Vector3().subVectors(v2, v1);
+          const ab = new THREE.Vector3().subVectors(v0, v1);
+          const normal = new THREE.Vector3().crossVectors(cb, ab);
+          if (normal.lengthSq() > 1e-12) {
+            normal.normalize();
+          }
+
+          view.setFloat32(offset, normal.x, true); offset += 4;
+          view.setFloat32(offset, normal.y, true); offset += 4;
+          view.setFloat32(offset, normal.z, true); offset += 4;
+
+          view.setFloat32(offset, v0.x, true); offset += 4;
+          view.setFloat32(offset, v0.y, true); offset += 4;
+          view.setFloat32(offset, v0.z, true); offset += 4;
+
+          view.setFloat32(offset, v1.x, true); offset += 4;
+          view.setFloat32(offset, v1.y, true); offset += 4;
+          view.setFloat32(offset, v1.z, true); offset += 4;
+
+          view.setFloat32(offset, v2.x, true); offset += 4;
+          view.setFloat32(offset, v2.y, true); offset += 4;
+          view.setFloat32(offset, v2.z, true); offset += 4;
+
+          view.setUint16(offset, 0, true); offset += 2;
+        }
+      };
+
+      // Exporta el par enfrentado (como con el muelle) con exactamente 5 mm de separación entre ambas
+      writeGeomTumbled(pos1, 2.5, false);
+      writeGeomTumbled(pos1, -2.5, true);
+
+      const blob = new Blob([buffer], { type: 'application/octet-stream' });
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(blob);
+      link.download = `pinza_simetrica_${params.coilDiam}mm.stl`;
+      link.click();
+      URL.revokeObjectURL(link.href);
+    }
+
+    window.onload = init;
+  </script>
+</body>
+</html>
