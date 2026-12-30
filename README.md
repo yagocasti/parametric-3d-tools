@@ -3,6 +3,7 @@
 Utilidades paramétricas de impresión 3D que funcionan en el navegador, sin
 instalar nada y sin enviar datos a ningún servidor. Introduce tus medidas,
 descarga el modelo (STL, 3MF u OpenSCAD según la utilidad) e imprímelo.
+Espero que os sea útil!!
 
 ## Utilidades
 
